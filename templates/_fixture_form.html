@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 
+{% block extra_head %}
+<link href="/static/quill.snow.css" rel="stylesheet">
+<link href="/static/quill-better-table.css" rel="stylesheet">
+{% endblock %}
+
 {# src = existing fixture (edit) or source fixture (copy); None for a blank create #}
 {% set src = form_source or fixture or prefill %}
 
@@ -52,7 +57,7 @@
       </select>
     </div>
     <div class="mb-2" role="group" aria-label="Details to copy">
-      {% for key, label in [('location', 'Location and address'), ('timetable', 'Timetable'), ('races', 'Races and start times'), ('travel', 'Travel instructions'), ('maps', 'Course maps')] %}
+      {% for key, label in [('location', 'Location and address'), ('details', 'Details'), ('timetable', 'Timetable'), ('races', 'Races and start times'), ('travel', 'Travel instructions'), ('maps', 'Course maps')] %}
       <div class="form-check form-check-inline">
         <input class="form-check-input" type="checkbox" name="parts" id="copy-part-{{ key }}" value="{{ key }}" {% if key in copy_parts %}checked{% endif %}>
         <label class="form-check-label" for="copy-part-{{ key }}">{{ label }}</label>
@@ -150,6 +155,12 @@
       required
       maxlength="255"
     >
+  </div>
+
+  <div class="mb-3">
+    <label id="fixture-details-label" class="form-label">Details</label>
+    <input type="hidden" name="details" id="rules-content-input" value="{{ src.details if src else '' }}">
+    <div id="editor" data-form-id="fixture-form" aria-labelledby="fixture-details-label">{{ src.details | safe if src else '' }}</div>
   </div>
 
   <fieldset class="mb-3">
@@ -310,4 +321,7 @@
 
 {% block extra_scripts %}
 <script src="/static/timetable-editor.js"></script>
+<script src="/static/quill.min.js"></script>
+<script src="/static/quill-better-table.min.js"></script>
+<script src="/static/rules-editor.js"></script>
 {% endblock %}

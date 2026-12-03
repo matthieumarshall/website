@@ -19,6 +19,11 @@
       {% endif %}
     </dl>
 
+    {% if fixture.details %}
+    <h3 class="h6 mt-3">Details</h3>
+    <div class="fixture-details">{{ fixture.details | safe }}</div>
+    {% endif %}
+
     {% if fixture.latitude and fixture.longitude %}
     <h3 class="h6 mt-3">Map</h3>
     <div

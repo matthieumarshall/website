@@ -15,7 +15,7 @@ from website.repository._rows import fetch_all, fetch_count, fetch_one, require
 _FIXTURE_SELECT = (
     "SELECT id, season_id, title, date, location_name, address, timetable,"
     " travel_instructions, created_at, latitude, longitude, what3words, source_pdf,"
-    " round_number"
+    " round_number, details"
     " FROM fixtures"
 )
 _IMAGE_SELECT = "SELECT id, fixture_id, filename, uploaded_at FROM fixture_images"
@@ -151,6 +151,7 @@ def create_fixture(  # noqa: PLR0913 — one parameter per fixture column
     latitude: float | None = None,
     longitude: float | None = None,
     what3words: str | None = None,
+    details: str = "",
 ) -> Fixture:
     """Insert a fixture and return it.
 
@@ -175,8 +176,8 @@ def create_fixture(  # noqa: PLR0913 — one parameter per fixture column
     inserted = db.execute(
         "INSERT INTO fixtures"
         " (season_id, title, date, location_name, address, timetable,"
-        " travel_instructions, latitude, longitude, what3words, round_number)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+        " travel_instructions, latitude, longitude, what3words, round_number, details)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
         [
             season_id,
             title,
@@ -189,6 +190,7 @@ def create_fixture(  # noqa: PLR0913 — one parameter per fixture column
             longitude,
             what3words,
             round_number,
+            details,
         ],
     )
     if inserted is None:
@@ -212,13 +214,14 @@ def update_fixture(  # noqa: PLR0913 — one parameter per fixture column
     latitude: float | None = None,
     longitude: float | None = None,
     what3words: str | None = None,
+    details: str = "",
 ) -> Fixture | None:
     """Update a fixture and return it, or None if it does not exist."""
     validate_timetable_races(db, fixture_id, timetable)
     db.execute(
         "UPDATE fixtures SET title = ?, date = ?, location_name = ?, address = ?,"
         " timetable = ?, travel_instructions = ?, latitude = ?, longitude = ?,"
-        " what3words = ? WHERE id = ?",
+        " what3words = ?, details = ? WHERE id = ?",
         [
             title,
             date,
@@ -229,6 +232,7 @@ def update_fixture(  # noqa: PLR0913 — one parameter per fixture column
             latitude,
             longitude,
             what3words,
+            details,
             fixture_id,
         ],
     )

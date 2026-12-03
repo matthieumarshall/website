@@ -23,6 +23,7 @@ from website.models import (
 )
 from website.models.fixtures import parse_timetable_json
 from website.models.forms import FixtureForm
+from website.richtext import sanitise_html
 from website.services._common import found
 from website.services.standings_calculator import recalculate_standings
 from website.services.uploads import FileStore, UploadedFile
@@ -74,12 +75,14 @@ class FixtureImages(BaseModel):
     images: list[FixtureImage]
 
 
-COPY_PARTS = ("location", "timetable", "races", "travel", "maps")
+COPY_PARTS = ("location", "details", "timetable", "races", "travel", "maps")
 
 
 def _prefill(source: Fixture, parts: frozenset[str]) -> Fixture:
     """Return *source* with the details the user chose not to copy blanked."""
     blank: dict[str, object] = {"date": dt.date.today()}
+    if "details" not in parts:
+        blank["details"] = ""
     if "location" not in parts:
         blank.update(
             location_name="",
@@ -105,6 +108,8 @@ def _prefill(source: Fixture, parts: frozenset[str]) -> Fixture:
 def _copy_parts(target: Fixture, source: Fixture, parts: frozenset[str]) -> Fixture:
     """Overlay selected reusable round definition parts onto *target*."""
     updates: dict[str, object] = {}
+    if "details" in parts:
+        updates["details"] = source.details
     if "location" in parts:
         updates.update(
             location_name=source.location_name,
@@ -137,6 +142,7 @@ def _validated_fixture(form: FixtureForm) -> FixtureCreate:
                 "longitude": form.longitude,
                 "timetable": parse_timetable_json(form.timetable_json),
                 "travel_instructions": form.travel_instructions.strip(),
+                "details": sanitise_html(form.details).strip(),
                 "what3words_word1": form.what3words_word1,
                 "what3words_word2": form.what3words_word2,
                 "what3words_word3": form.what3words_word3,
@@ -394,6 +400,7 @@ class FixtureService:
                     latitude=latitude,
                     longitude=longitude,
                     what3words=what3words,
+                    details=fixture.details,
                 )
             except ValueError as exc:
                 raise ConflictError(str(exc)) from exc
@@ -446,6 +453,7 @@ class FixtureService:
                     latitude=latitude,
                     longitude=longitude,
                     what3words=what3words,
+                    details=fixture.details,
                 )
             except ValueError as exc:
                 raise ValidationError(str(exc)) from exc
