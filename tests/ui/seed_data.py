@@ -55,6 +55,8 @@ def seed_full_dataset(con: duckdb.DuckDBPyConnection) -> SeededIds:
         date="2026-06-01",
         location_name="Test Venue",
         address="1 Test Road",
+        latitude=51.75,
+        longitude=-1.25,
         timetable=[],
         travel_instructions="",
     )
@@ -219,6 +221,8 @@ def seed_full_dataset(con: duckdb.DuckDBPyConnection) -> SeededIds:
         date="2026-07-01",
         location_name="Test Venue 2",
         address="2 Test Road",
+        latitude=51.8,
+        longitude=-1.1,
         timetable=[],
         travel_instructions="",
     )

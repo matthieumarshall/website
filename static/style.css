@@ -179,6 +179,34 @@ body {
    6. POST CONTENT — Article and preview styling
    ========================================================================== */
 
+/* Quill stores each line as a paragraph. Bootstrap's paragraph spacing makes
+   those lines look unnecessarily far apart when the content is displayed. */
+.fixture-details,
+.post-content,
+.post-preview {
+  line-height: 1.35;
+}
+
+.fixture-details p,
+.post-content p,
+.post-preview p {
+  margin-bottom: 0.25rem;
+}
+
+/* Rich-text headings sit underneath the fixture's Details section heading. */
+.fixture-details :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0.75rem 0 0.25rem;
+  line-height: 1.25;
+}
+
+.fixture-details h1 { font-size: 0.95rem; }
+.fixture-details h2 { font-size: 0.925rem; }
+.fixture-details :is(h3, h4, h5, h6) { font-size: 0.875rem; }
+
+.fixture-details > :first-child {
+  margin-top: 0;
+}
+
 .post-content img,
 .post-preview img {
   max-width: 100%;
