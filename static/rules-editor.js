@@ -118,12 +118,12 @@ function initializeRulesEditor() {
     });
   }
 
-  var form = document.getElementById("rules-form");
+  var form = document.getElementById(editor.dataset.formId || "rules-form");
   var contentInput = document.getElementById("rules-content-input");
 
   if (form && contentInput) {
     form.addEventListener("submit", function () {
-      contentInput.value = quill.root.innerHTML;
+      contentInput.value = quill.getLength() === 1 ? "" : quill.root.innerHTML;
     });
   }
 }

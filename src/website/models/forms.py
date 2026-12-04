@@ -50,6 +50,7 @@ class FixtureForm(_Form):
     longitude: str = ""
     timetable_json: str = "[]"
     travel_instructions: str = ""
+    details: str = ""
     what3words_word1: str = ""
     what3words_word2: str = ""
     what3words_word3: str = ""

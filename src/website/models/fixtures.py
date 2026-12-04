@@ -87,6 +87,7 @@ class Fixture(BaseModel):
     address: str
     timetable: list[TimetableEntry]
     travel_instructions: str
+    details: str = ""
     created_at: datetime
     latitude: float | None = None
     longitude: float | None = None
@@ -155,6 +156,7 @@ class FixtureCreate(BaseModel):
     address: str
     timetable: list[TimetableEntry]
     travel_instructions: str
+    details: str = ""
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
     what3words_word1: str = ""
