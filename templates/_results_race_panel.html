@@ -22,7 +22,6 @@
       hx-include="#results-view-mode"
       hx-target="#race-panel"
       hx-swap="innerHTML"
-      hx-push-url="true"
       aria-pressed="{{ 'true' if view_mode == 'individual' else 'false' }}"
     >Individual Results</button>
     <button
@@ -33,7 +32,6 @@
       hx-include="#results-view-mode"
       hx-target="#race-panel"
       hx-swap="innerHTML"
-      hx-push-url="true"
       aria-pressed="{{ 'true' if view_mode == 'team' else 'false' }}"
     >Team Results</button>
   </div>
@@ -74,7 +72,6 @@
       hx-include="#results-view-mode"
       hx-target="#race-panel"
       hx-swap="innerHTML"
-      hx-push-url="true"
       aria-label="Race: {{ race.name }}"
       aria-pressed="{{ 'true' if active_race and active_race.id == race.id else 'false' }}"
     >{{ race.name }}</button>

@@ -45,7 +45,7 @@ class TestFixtureImageModal:
         assert fixture_tabs.nth(1).get_attribute("aria-pressed") == "false"
 
         fixture_tabs.nth(1).click()
-        admin_browser.wait_for_load_state("networkidle")
+        expect(fixture_tabs.nth(1)).to_have_attribute("aria-pressed", "true")
 
         assert "active" in (fixture_tabs.nth(1).get_attribute("class") or "")
         assert "active" not in (fixture_tabs.nth(0).get_attribute("class") or "")
@@ -338,3 +338,25 @@ class TestFixtureImageModal:
         )
         assert not page_errors, f"Uncaught JS errors: {page_errors}"
         assert not console_errors, f"JS console errors: {console_errors}"
+
+
+def test_round_url_and_browser_history(admin_browser: Page) -> None:
+    admin_browser.goto(f"{_BASE}/fixtures?season_id=1")
+    tabs = admin_browser.locator("#season-panel [data-fixture-tab]")
+    tabs.nth(1).click()
+    expect(admin_browser).to_have_url(f"{_BASE}/fixtures?season_id=1&fixture_id=2")
+    admin_browser.reload()
+    expect(admin_browser.locator("#fixture-detail")).to_contain_text(
+        "UI Test Fixture 2"
+    )
+    expect(
+        admin_browser.locator("#season-panel [data-fixture-tab]").nth(1)
+    ).to_have_attribute("aria-pressed", "true")
+    admin_browser.go_back()
+    expect(
+        admin_browser.locator("#season-panel [data-fixture-tab]").nth(0)
+    ).to_have_attribute("aria-pressed", "true")
+    admin_browser.go_forward()
+    expect(admin_browser.locator("#fixture-detail")).to_contain_text(
+        "UI Test Fixture 2"
+    )

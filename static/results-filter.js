@@ -89,7 +89,7 @@
       }
     });
     const newUrl = window.location.pathname + (params.toString() ? "?" + params.toString() : "");
-    window.history.replaceState(null, "", newUrl);
+    window.history.replaceState(window.history.state, "", newUrl);
   }
 
   function syncExportLinks() {
@@ -134,7 +134,7 @@
     const paramKeys = ["category", "club", "gender", "name"];
     filterIds.forEach(function (id, i) {
       const el = document.getElementById(id);
-      if (el && params.has(paramKeys[i])) el.value = params.get(paramKeys[i]);
+      if (el) el.value = params.get(paramKeys[i]) || "";
     });
   }
 
@@ -176,7 +176,9 @@
   // Re-init when the race panel is swapped by HTMX (fixture tab or race tab click).
   // All HTMX swaps on this page target #race-panel, not #race-table.
   document.addEventListener("htmx:afterSwap", function (evt) {
-    if (evt.detail && evt.detail.target && evt.detail.target.id === "race-panel") {
+    if (evt.detail && evt.detail.target && evt.detail.target.id === "fixture-panel") {
+      init();
+    } else if (evt.detail && evt.detail.target && evt.detail.target.id === "race-panel") {
       // Repopulate dropdowns based on new table rows
       const rows = getTableRows();
       const categorySelect = document.getElementById("filter-category");
@@ -225,22 +227,18 @@
     }
   });
 
-  // Fixture-tab active state: the fixture button bar lives outside #race-panel
-  // and is not replaced when HTMX swaps that element.  Update the active class
-  // via a click listener rather than htmx:afterSwap so we are not dependent on
-  // HTMX version-specific event detail shapes (HTMX 2.x fires afterSwap on the
-  // swapped children, not on the trigger, so evt.detail.elt is unreliable).
-  document.addEventListener("click", function (evt) {
-    var btn = evt.target.closest("[data-fixture-tab]");
-    if (!btn) return;
-    var group = btn.closest('[role="group"]');
-    if (!group) return;
-    group.querySelectorAll(".btn").forEach(function (b) {
-      b.classList.remove("active");
-      b.setAttribute("aria-pressed", "false");
+  // Change active tabs after HTMX saves the previous page in its history cache.
+  document.addEventListener("htmx:afterSwap", function (evt) {
+    if (!evt.detail || evt.detail.target.id !== "race-panel") return;
+    const url = evt.detail.xhr.getResponseHeader("HX-Push-Url");
+    if (!url) return;
+    const fixtureId = new URL(url, window.location.origin).searchParams.get("fixture_id");
+    document.querySelectorAll("#fixture-panel [data-fixture-tab]").forEach(function (tab) {
+      const request = new URL(tab.getAttribute("hx-get"), window.location.origin);
+      const active = request.searchParams.get("fixture_id") === fixtureId;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-pressed", String(active));
     });
-    btn.classList.add("active");
-    btn.setAttribute("aria-pressed", "true");
   });
 
   // Keep the hidden mode value current before HTMX includes it in fixture requests.
@@ -256,6 +254,17 @@
     },
     true
   );
+
+  document.addEventListener("htmx:historyRestore", function () {
+    const season = new URLSearchParams(window.location.search).get("season_id");
+    const selector = document.getElementById("season-select");
+    if (selector && season) selector.value = season;
+    const mode = document.getElementById("results-view-mode");
+    if (mode) {
+      mode.value = new URLSearchParams(window.location.search).get("view_mode") || "individual";
+    }
+    init();
+  });
 
   // Initial page load
   if (document.readyState === "loading") {

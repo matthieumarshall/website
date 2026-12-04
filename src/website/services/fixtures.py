@@ -174,10 +174,18 @@ class FixtureService:
         self._geocoder = geocoder
         self._images = image_store
 
-    def season_view(self, season_id: int | None) -> FixturesView:
+    def season_view(
+        self, season_id: int | None, fixture_id: int | None = None
+    ) -> FixturesView:
         """Return a season's fixtures (default: latest season)."""
         db = self._db
         seasons = repository.list_seasons(db)
+        if fixture_id is not None:
+            fixture = found(
+                repository.get_fixture_by_id(db, fixture_id), "Fixture not found"
+            )
+            if season_id is None:
+                season_id = fixture.season_id
         if season_id is None and seasons:
             season_id = seasons[0].id
         selected = (
@@ -185,10 +193,19 @@ class FixtureService:
             if season_id is not None
             else None
         )
+        if season_id is not None:
+            selected = found(selected, "Season not found")
         fixtures = (
             repository.list_fixtures_for_season(db, selected.id) if selected else []
         )
-        first = fixtures[0] if fixtures else None
+        first: Fixture | None
+        if fixture_id is not None:
+            first = found(
+                next((f for f in fixtures if f.id == fixture_id), None),
+                "Fixture not found",
+            )
+        else:
+            first = fixtures[0] if fixtures else None
         return FixturesView(
             seasons=seasons,
             selected_season=selected,

@@ -135,7 +135,7 @@ class ResultsService:
             for race in races
         ]
 
-    def browse(
+    def browse(  # noqa: C901
         self,
         season_id: int | None = None,
         fixture_id: int | None = None,
@@ -145,6 +145,12 @@ class ResultsService:
         """Resolve the selected season, fixture and race (latest/first by default)."""
         db = self._db
         seasons = repository.list_seasons(db)
+        if fixture_id is not None:
+            fixture = found(
+                repository.get_fixture_by_id(db, fixture_id), "Fixture not found"
+            )
+            if season_id is None:
+                season_id = fixture.season_id
         if season_id is None and seasons:
             season_id = seasons[0].id
         selected_season = (
@@ -152,6 +158,8 @@ class ResultsService:
             if season_id is not None
             else None
         )
+        if season_id is not None:
+            selected_season = found(selected_season, "Season not found")
         fixtures = (
             repository.list_fixtures_for_season(db, selected_season.id)
             if selected_season
@@ -172,6 +180,12 @@ class ResultsService:
             if fixture_id is not None
             else None
         )
+        if fixture_id is not None and (
+            active_fixture is None
+            or selected_season is None
+            or active_fixture.season_id != selected_season.id
+        ):
+            raise NotFoundError("Fixture not found")
         races = (
             repository.list_races_for_fixture(db, active_fixture.id)
             if active_fixture
@@ -182,6 +196,12 @@ class ResultsService:
         active_race = (
             repository.get_race_by_id(db, race_id) if race_id is not None else None
         )
+        if race_id is not None and (
+            active_race is None
+            or active_fixture is None
+            or active_race.fixture_id != active_fixture.id
+        ):
+            raise NotFoundError("Race not found")
         return ResultsBrowser(
             seasons=seasons,
             selected_season=selected_season,

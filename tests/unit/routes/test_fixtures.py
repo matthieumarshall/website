@@ -23,7 +23,7 @@ class TestFixturesPublicPage:
         self, test_client: TestClient
     ) -> None:
         response = test_client.get("/fixtures?season_id=9999")
-        assert response.status_code == 200
+        assert response.status_code == 404
 
     def test_season_panel_loads(self, test_client: TestClient) -> None:
         assert test_client.get("/fixtures/season-panel").status_code == 200

@@ -362,7 +362,7 @@ class TestFixtureTabActiveState:
 
         # Click the second fixture tab
         fixture_buttons.nth(1).click()
-        browser.wait_for_load_state("networkidle")
+        expect(fixture_buttons.nth(1)).to_have_attribute("aria-pressed", "true")
 
         # After HTMX swap the active class must move to the second button
         second_btn_class_after = fixture_buttons.nth(1).get_attribute("class") or ""
@@ -389,7 +389,7 @@ class TestFixtureTabActiveState:
         assert fixture_buttons.count() == 2
 
         fixture_buttons.nth(1).click()
-        browser.wait_for_load_state("networkidle")
+        expect(fixture_buttons.nth(1)).to_have_attribute("aria-pressed", "true")
 
         assert fixture_buttons.nth(1).get_attribute("aria-pressed") == "true", (
             "Clicked fixture tab should have aria-pressed=true"
@@ -567,9 +567,71 @@ class TestResultsFilterDropdowns:
 def test_results_view_history_survives_reload(browser: Page) -> None:
     browser.goto(f"{BASE}/results?season_id=1&fixture_id=1")
     browser.get_by_role("button", name="Team Results").click()
-    expect(browser).to_have_url(re.compile(r"/results/race-panel\?.*view_mode=team"))
+    expect(browser).to_have_url(re.compile(r"/results\?.*view_mode=team"))
     browser.reload()
     expect(browser.locator("#results-view-mode")).to_have_value("team")
     expect(browser.get_by_role("button", name="Individual Results")).to_be_visible()
     browser.get_by_role("button", name="Individual Results").click()
     expect(browser.locator("#results-table")).to_be_visible()
+
+
+def test_results_selection_history_and_cache_miss(browser: Page) -> None:
+    browser.goto(f"{BASE}/results?season_id=1&fixture_id=1")
+    browser.locator("#fixture-panel [data-fixture-tab]").nth(1).click()
+    expect(browser).to_have_url(
+        re.compile(
+            r"/results\?season_id=1&fixture_id=2&race_id=\d+&view_mode=individual"
+        )
+    )
+    expect(browser.locator("#results-table")).to_contain_text("Charlie Brown")
+    browser.locator("#filter-name").fill("Charlie")
+    expect(browser).to_have_url(re.compile(r"[?&]name=Charlie"))
+    browser.reload()
+    expect(browser.locator("#filter-name")).to_have_value("Charlie")
+    expect(browser.locator("#export-csv-link")).to_have_attribute(
+        "href", re.compile("name=Charlie")
+    )
+    browser.evaluate("sessionStorage.clear()")
+    browser.go_back()
+    expect(browser.locator("#results-table")).to_contain_text("Alice Smith")
+    browser.go_forward()
+    expect(browser.locator("#results-table")).to_contain_text("Charlie Brown")
+    expect(browser.locator("#filter-name")).to_have_value("Charlie")
+
+
+def test_results_cached_history_restores_view_and_round(browser: Page) -> None:
+    browser.goto(f"{BASE}/results?season_id=1&fixture_id=1")
+    browser.locator("#fixture-panel [data-fixture-tab]").nth(1).click()
+    expect(browser.locator("#results-table")).to_contain_text("Charlie Brown")
+    browser.get_by_role("button", name="Team Results").click()
+    expect(browser).to_have_url(re.compile(r"view_mode=team"))
+    browser.go_back()
+    expect(browser.locator("#results-table")).to_contain_text("Charlie Brown")
+    expect(browser.locator("#results-view-mode")).to_have_value("individual")
+    browser.go_back()
+    expect(browser.locator("#results-table")).to_contain_text("Alice Smith")
+    expect(
+        browser.locator("#fixture-panel [data-fixture-tab]").nth(0)
+    ).to_have_attribute("aria-pressed", "true")
+    browser.go_forward()
+    expect(browser.locator("#results-table")).to_contain_text("Charlie Brown")
+    expect(
+        browser.locator("#fixture-panel [data-fixture-tab]").nth(1)
+    ).to_have_attribute("aria-pressed", "true")
+
+
+def test_season_history_on_rounds_and_results(browser: Page) -> None:
+    for path, panel in (("fixtures", "#season-panel"), ("results", "#fixture-panel")):
+        browser.goto(f"{BASE}/{path}?season_id=1")
+        selector = browser.locator("#season-select")
+        other = selector.locator("option:not(:checked)").first.get_attribute("value")
+        assert other
+        selector.select_option(other)
+        expect(browser).to_have_url(re.compile(rf"/{path}\?season_id={other}(?:&|$)"))
+        expect(browser.locator(panel)).to_contain_text("No")
+        browser.go_back()
+        expect(browser.locator("#season-select")).to_have_value("1")
+        expect(browser.locator(panel)).to_contain_text("UI Test Fixture")
+        browser.go_forward()
+        expect(browser.locator("#season-select")).to_have_value(other)
+        expect(browser.locator(panel)).to_contain_text("No")
