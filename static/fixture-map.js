@@ -7,15 +7,10 @@
  * immediately preceding this <script> tag. The element must have an explicit
  * height set via CSS or inline style.
  *
- * The sentinel's id is unique per fixture (e.g. "fixture-map-12") rather than
- * a fixed "fixture-map" id. This matters because htmx swaps this whole block
- * in via hx-swap="innerHTML" on every fixture tab click, and htmx settles
- * (re-syncs) class/style/width/height attributes between old and new elements
- * that share the same id across a swap. With a fixed shared id, htmx would
- * strip the leaflet-container class Leaflet adds here moments after this
- * script runs, breaking the map's CSS containment (it would render huge,
- * overflowing the page). Using document.currentScript to self-locate avoids
- * depending on a fixed id at all.
+ * The sentinel has no id: htmx reconciles attributes on elements with matching
+ * ids during a swap, which can strip Leaflet's containment class after map
+ * initialisation. Even a per-fixture id matches when the same tab is clicked
+ * again. document.currentScript locates the sentinel without an id.
  */
 (function () {
   var script = document.currentScript;
@@ -46,6 +41,10 @@
 
   // Point Leaflet's default icon loader at our self-hosted images.
   L.Icon.Default.imagePath = "/static/images/";
+
+  // HTMX history snapshots contain Leaflet's rendered DOM, but not its live
+  // JavaScript instance. Remove that stale markup before building the map.
+  sentinel.replaceChildren();
 
   var map = L.map(sentinel, {
     scrollWheelZoom: false,
