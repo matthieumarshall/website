@@ -1,10 +1,12 @@
 """Public race results: browsing panels, exports and source PDFs."""
 
 from typing import Annotated, Literal
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, Response
 
+from website.errors import NotFoundError
 from website.export import (
     build_csv,
     build_pdf,
@@ -19,6 +21,23 @@ from website.web.stored_files import stored_file_response
 router = APIRouter(prefix="/results")
 _PAGE = "results"
 Filters = Annotated[ResultFilters, Depends()]
+
+
+def _browse_url(
+    season_id: int | None,
+    fixture_id: int | None,
+    race_id: int | None,
+    view_mode: ResultsViewMode,
+) -> str:
+    params = {
+        "season_id": season_id,
+        "fixture_id": fixture_id,
+        "race_id": race_id,
+        "view_mode": view_mode,
+    }
+    return "/results?" + urlencode(
+        {key: value for key, value in params.items() if value is not None}
+    )
 
 
 def _attachment(filename: str) -> dict[str, str]:
@@ -59,7 +78,7 @@ def results_fixture_panel(
     if not ui.is_htmx(request):
         return results(request, service, ui, season_id, view_mode=view_mode)
     view = service.browse(season_id, view_mode=view_mode)
-    return ui.page(
+    response = ui.page(
         request,
         "_results_fixture_panel.html",
         _PAGE,
@@ -67,6 +86,13 @@ def results_fixture_panel(
         season_id=view.selected_season.id if view.selected_season else None,
         view_mode=view.view_mode,
     )
+    response.headers["HX-Push-Url"] = _browse_url(
+        view.selected_season.id if view.selected_season else None,
+        view.active_fixture.id if view.active_fixture else None,
+        view.active_race.id if view.active_race else None,
+        view.view_mode,
+    )
+    return response
 
 
 @router.get("/race-panel", response_class=HTMLResponse)
@@ -81,6 +107,8 @@ def results_race_panel(
 ) -> HTMLResponse:
     """HTMX: swap in a fixture's races with one race selected."""
     panel = service.race_panel(fixture_id, race_id, view_mode)
+    if season_id is not None and season_id != panel.active_fixture.season_id:
+        raise NotFoundError("Fixture not found")
     if not ui.is_htmx(request):
         return results(
             request,
@@ -91,7 +119,7 @@ def results_race_panel(
             race_id,
             view_mode,
         )
-    return ui.page(
+    response = ui.page(
         request,
         "_results_race_panel.html",
         _PAGE,
@@ -99,6 +127,13 @@ def results_race_panel(
         view=panel,
         view_mode=panel.view_mode,
     )
+    response.headers["HX-Push-Url"] = _browse_url(
+        panel.active_fixture.season_id,
+        panel.active_fixture.id,
+        panel.active_race.id if panel.active_race else None,
+        panel.view_mode,
+    )
+    return response
 
 
 @router.get("/race-table", response_class=HTMLResponse)

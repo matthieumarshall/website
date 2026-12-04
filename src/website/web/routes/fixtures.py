@@ -51,9 +51,10 @@ def fixtures(
     results_svc: Results,
     ui: RendererDep,
     season_id: int | None = None,
+    fixture_id: int | None = None,
 ) -> HTMLResponse:
     """Show a season's fixtures (default: latest season)."""
-    view = service.season_view(season_id)
+    view = service.season_view(season_id, fixture_id)
     races = (
         results_svc.race_panel(view.active_fixture.id).races
         if view.active_fixture
@@ -113,8 +114,12 @@ def fixtures_fixture_detail(
 ) -> HTMLResponse:
     """HTMX: swap in a fixture's details."""
     detail = service.detail(fixture_id)
+    if season_id is not None and detail.fixture.season_id != season_id:
+        raise NotFoundError("Fixture not found")
+    if not ui.is_htmx(request):
+        return fixtures(request, service, results_svc, ui, season_id, fixture_id)
     races = results_svc.race_panel(fixture_id).races
-    return ui.page(
+    response = ui.page(
         request,
         "_fixture_detail.html",
         _PAGE,
@@ -122,6 +127,10 @@ def fixtures_fixture_detail(
         view=detail,
         races=races,
     )
+    response.headers["HX-Push-Url"] = (
+        f"/fixtures?season_id={detail.fixture.season_id}&fixture_id={fixture_id}"
+    )
+    return response
 
 
 # -- staff: seasons ------------------------------------------------------------

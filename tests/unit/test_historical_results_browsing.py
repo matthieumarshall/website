@@ -10,6 +10,8 @@ import duckdb
 import pytest
 from fastapi.testclient import TestClient
 
+from website import repository
+
 
 @pytest.mark.unit
 def test_results_endpoint_returns_200(test_client: TestClient) -> None:
@@ -26,9 +28,12 @@ def test_standings_endpoint_returns_200(test_client: TestClient) -> None:
 
 
 @pytest.mark.unit
-def test_results_with_season_filter(test_client: TestClient) -> None:
+def test_results_with_season_filter(
+    test_client: TestClient, test_db: duckdb.DuckDBPyConnection
+) -> None:
     """Test that /results endpoint accepts season_id parameter."""
-    response = test_client.get("/results?season_id=1")
+    season = repository.create_season(test_db, "2024-2025")
+    response = test_client.get(f"/results?season_id={season.id}")
     assert response.status_code == 200
 
 

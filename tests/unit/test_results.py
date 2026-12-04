@@ -348,3 +348,48 @@ def test_edit_of_legacy_result_preserves_original_import_identity(test_db):
     )
     assert edited.external_key == "name:alice smith|original ac"
     assert edited.is_locked
+
+
+def test_shareable_selection_urls(test_client, test_db):
+    season = _make_season(test_db, "URL season")
+    other_season = _make_season(test_db, "Other season")
+    first = _make_fixture(test_db, season.id, "First round")
+    second = _make_fixture(test_db, season.id, "Second round")
+    race = _make_race(test_db, second.id, "Selected race")
+    other_race = _make_race(test_db, first.id, "Other race")
+    repository.create_fixture_image(test_db, second.id, "selected-map.jpg")
+
+    fixture_url = f"/fixtures?season_id={season.id}&fixture_id={second.id}"
+    page = test_client.get(fixture_url)
+    assert page.status_code == 200
+    assert "selected-map.jpg" in page.text
+    assert "Second round" in page.text
+    fragment_url = f"/fixtures/fixture-detail?fixture_id={second.id}"
+    assert 'id="season-select"' in test_client.get(fragment_url).text
+    fragment = test_client.get(fragment_url, headers={"HX-Request": "true"})
+    assert fragment.headers["HX-Push-Url"] == fixture_url
+
+    params = f"season_id={season.id}&fixture_id={second.id}&race_id={race.id}"
+    page = test_client.get(f"/results?{params}&view_mode=team")
+    assert page.status_code == 200
+    assert 'value="team"' in page.text
+    assert 'id="season-select"' in test_client.get(f"/results/race-panel?{params}").text
+    fragment = test_client.get(
+        f"/results/race-panel?{params}&view_mode=team",
+        headers={"HX-Request": "true"},
+    )
+    assert fragment.headers["HX-Push-Url"] == f"/results?{params}&view_mode=team"
+    for url in (
+        f"/fixtures?season_id={other_season.id}&fixture_id={second.id}",
+        f"/fixtures?season_id={season.id}&fixture_id=999999",
+        f"/fixtures/fixture-detail?season_id={other_season.id}&fixture_id={second.id}",
+        f"/results?season_id={other_season.id}&fixture_id={second.id}",
+        f"/results?season_id={season.id}&fixture_id={second.id}&race_id={other_race.id}",
+        f"/results?season_id={season.id}&fixture_id={second.id}&race_id=999999",
+        f"/results/race-panel?season_id={other_season.id}&fixture_id={second.id}",
+    ):
+        assert test_client.get(url).status_code == 404, url
+
+    assert test_client.get(f"/fixtures?fixture_id={second.id}").status_code == 200
+    assert test_client.get(f"/results?fixture_id={second.id}").status_code == 200
+    assert test_client.get(f"/results?season_id={other_season.id}").status_code == 200

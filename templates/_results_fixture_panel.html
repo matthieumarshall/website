@@ -28,7 +28,6 @@
       hx-include="#results-view-mode"
       hx-target="#race-panel"
       hx-swap="innerHTML"
-      hx-push-url="true"
       aria-label="Fixture {{ loop.index }}: {{ fixture.title }}"
       aria-pressed="{{ 'true' if active_fixture and active_fixture.id == fixture.id else 'false' }}"
     >{{ loop.index }}. {{ fixture.title }}</button>
