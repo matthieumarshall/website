@@ -207,6 +207,20 @@ body {
   margin-top: 0;
 }
 
+/* Keep preview headings subordinate to the news card title. */
+.post-preview :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0.75rem 0 0.25rem;
+  line-height: 1.25;
+}
+
+.post-preview h1 { font-size: 1.125rem; }
+.post-preview h2 { font-size: 1.0625rem; }
+.post-preview :is(h3, h4, h5, h6) { font-size: 1rem; }
+
+.post-preview > :first-child {
+  margin-top: 0;
+}
+
 .post-content img,
 .post-preview img {
   max-width: 100%;
