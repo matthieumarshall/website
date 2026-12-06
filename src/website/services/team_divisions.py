@@ -26,7 +26,7 @@ def _score(row: TeamRoundResult | TeamStanding) -> int:
 def with_divisions(
     db: Connection, season_id: int, rows: Sequence[TeamRow]
 ) -> list[TeamRow]:
-    """Rank senior teams by score within their assigned division and category."""
+    """Rank senior teams by division, defaulting unassigned clubs to Division 3."""
     registry = ClubRegistry.load(db)
     assignments = {
         (a.gender, a.club_id): a.division
@@ -41,34 +41,20 @@ def with_divisions(
             output.append(row)
             continue
         club = registry.resolve(row.club)
-        number = assignments.get((gender, club.id)) if club else None
-        if club is None:
-            output.append(
-                row.model_copy(
-                    update={"team": None, "division": None, "division_position": None}
-                )
+        number = assignments.get((gender, club.id), 3) if club else 3
+        division_ref = Division(
+            season_id=season_id, gender=gender, number=cast(DivisionNumber, number)
+        )
+        team = (
+            Team(
+                club=club,
+                category=row.category,
+                label=row.team_label,
+                division=division_ref,
             )
-            continue
-        division_ref = (
-            Division(
-                season_id=season_id, gender=gender, number=cast(DivisionNumber, number)
-            )
-            if number in (1, 2, 3)
+            if club is not None
             else None
         )
-        team = Team(
-            club=club,
-            category=row.category,
-            label=row.team_label,
-            division=division_ref,
-        )
-        if division_ref is None:
-            output.append(
-                row.model_copy(
-                    update={"team": team, "division": None, "division_position": None}
-                )
-            )
-            continue
         groups[(category, division_ref.number)].append(
             row.model_copy(update={"team": team})
         )
