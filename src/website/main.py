@@ -14,6 +14,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from website.config import Settings
 from website.db import connect, run_migrations
 from website.services.health import HealthSampler
+from website.services.standardise_followup import complete_standardisation
 from website.web.handlers import register_exception_handlers
 from website.web.middleware import SecurityHeadersMiddleware
 from website.web.rate_limit import limiter
@@ -34,6 +35,7 @@ def _lifespan(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         con = connect(settings.database_path)
         run_migrations(con, settings.migrations_dir)
+        complete_standardisation(con)
         app.state.db = con
         sampler = HealthSampler(con, settings)
         app.state.health_sampler = sampler
