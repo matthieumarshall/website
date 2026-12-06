@@ -303,7 +303,7 @@ def team_race_name(race_name: str) -> str:
     normalized = re.sub(r"\s*/\s*", "/", " ".join(race_name.casefold().split()))
     if normalized in _RACE_ALIASES:
         return _RACE_ALIASES[normalized]
-    age_group = re.match(r"u(\d+)\b", normalized)
+    age_group = re.match(r"u(\d+)(?:\b|(?=[bgmw]\b))", normalized)
     if age_group:
         return f"U{age_group.group(1)}"
     return race_name.strip()

@@ -953,3 +953,31 @@ def test_empty_recalculated_season_can_be_deleted(test_db):
     test_db.execute("DELETE FROM fixtures WHERE id=?", [fixture.id])
     assert repository.delete_season(test_db, season.id)
     assert repository.get_season_by_id(test_db, season.id) is None
+
+
+def test_historical_separate_u11_races_are_scored(test_db):
+    season = repository.create_season(test_db, "2024-2025")
+    fixture = repository.create_fixture(
+        test_db, season.id, "Round 1", "2024-11-01", "Park", "", [], ""
+    )
+    for race_name, category, gender in (("U11B", "U11B", "M"), ("U11G", "U11G", "F")):
+        race = repository.create_race(test_db, fixture.id, race_name)
+        for pos in range(1, 4):
+            repository.create_result(
+                test_db,
+                race.id,
+                pos,
+                f"{category} {pos}",
+                "10:00",
+                category,
+                gender,
+                club="Radley AC",
+            )
+    StandingsService(test_db).recalculate(season.id)
+    for category in ("U11B", "U11G"):
+        rows = repository.list_team_round_results_for_fixture(
+            test_db, fixture.id, category
+        )
+        assert len(rows) == 1
+        assert rows[0].team_name == "Radley AC A"
+        assert rows[0].score == 6

@@ -5,10 +5,14 @@ from pathlib import Path
 
 import duckdb
 
+from website.migrations import m0035
+
 DEFAULT_DB_PATH = Path("data") / "app.duckdb"
 DEFAULT_MIGRATIONS_DIR = Path("migrations")
 
 Connection = duckdb.DuckDBPyConnection
+
+_DATA_MIGRATIONS = {"0035_standardise_result_names.sql": m0035.apply}
 
 
 def get_db_path() -> str:
@@ -44,32 +48,23 @@ def run_migrations(
 
     for migration_file in sorted(migrations_dir.glob("*.sql")):
         if migration_file.name not in applied:
-            if migration_file.name == "0035_standardise_result_names.sql":
-                from website.services.standardise_migration import (  # noqa: PLC0415
-                    upgrade_clubs,
-                    upgrade_results,
-                )
-
-                con.execute("BEGIN")
-                try:
-                    before, after = migration_file.read_text(encoding="utf-8").split(
-                        "-- CLUB_CODE_UPDATE", 1
-                    )
-                    con.execute(before)
-                    upgrade_clubs(con)
-                    con.execute(after)
-                    upgrade_results(con)
-                    con.execute(
-                        "INSERT INTO _migrations (filename) VALUES (?)",
-                        [migration_file.name],
-                    )
-                    con.execute("COMMIT")
-                except Exception:
-                    con.execute("ROLLBACK")
-                    raise
-            else:
-                con.execute(migration_file.read_text(encoding="utf-8"))
+            sql = migration_file.read_text(encoding="utf-8")
+            migration = _DATA_MIGRATIONS.get(migration_file.name)
+            if migration is None:
+                con.execute(sql)
                 con.execute(
                     "INSERT INTO _migrations (filename) VALUES (?)",
                     [migration_file.name],
                 )
+                continue
+            con.execute("BEGIN")
+            try:
+                migration(con, sql)
+                con.execute(
+                    "INSERT INTO _migrations (filename) VALUES (?)",
+                    [migration_file.name],
+                )
+                con.execute("COMMIT")
+            except Exception:
+                con.execute("ROLLBACK")
+                raise

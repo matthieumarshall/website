@@ -1,5 +1,6 @@
 """Resolve imported names to member club identities without guessing."""
 
+import logging
 import re
 from collections import defaultdict
 
@@ -65,17 +66,33 @@ class ClubRegistry:
 def canonical_team_name(
     registry: ClubRegistry, name: str, club: str | None, label: str | None
 ) -> tuple[str, str | None, str | None]:
-    """Resolve team text, recovering a trailing team letter when needed."""
-    found = registry.resolve(club)
+    """Standardise only when the team text and club agree unambiguously."""
+    by_club = registry.resolve(club)
+    by_name = registry.resolve(name)
     match = re.match(r"^(.*?)\s+([A-Z])$", name)
-    if found is None and match:
-        found = registry.resolve(match.group(1))
-    if found is None:
-        found = registry.resolve(name)
+    suffix = None
+    if by_name is None and match:
+        by_name = registry.resolve(match.group(1))
+        if by_name is not None:
+            suffix = match.group(2)
+    if by_club is None and club and normalise_name(club) == normalise_name(name):
+        by_club = by_name
+
+    conflict = (
+        (by_club is not None and by_name is None)
+        or (by_club is not None and by_name is not None and by_club.id != by_name.id)
+        or (club and by_club is None and by_name is not None)
+        or (label and suffix and label != suffix)
+    )
+    if conflict:
+        logging.getLogger(__name__).warning(
+            "Conflicting team identity: team=%r club=%r label=%r", name, club, label
+        )
+        return name, club, label
+    found = by_name or by_club
     if found is None:
         return name, club, label
-    if not label and match and registry.resolve(match.group(1)) == found:
-        label = match.group(2)
+    label = label or suffix
     return f"{found.name} {label}" if label else found.name, found.name, label
 
 
