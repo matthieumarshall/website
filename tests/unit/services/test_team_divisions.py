@@ -14,15 +14,16 @@ def test_senior_division_ranking_ties_and_juniors(test_db):
     test_db.execute(
         "INSERT INTO division_assignments (season_id, club_id, gender, division) VALUES (991, 991, 'men', 1)"
     )
-    for club_id, name in ((992, "Beta"), (993, "Gamma")):
+    for club_id, name in ((992, "Beta"), (993, "Gamma"), (994, "Delta")):
         test_db.execute(
             "INSERT INTO clubs (id, name, oxl_code, is_oxfordshire_member) VALUES (?, ?, ?, true)",
             [club_id, name, name],
         )
-        test_db.execute(
-            "INSERT INTO division_assignments (season_id, club_id, gender, division) VALUES (991, ?, 'men', 3)",
-            [club_id],
-        )
+        if club_id != 994:
+            test_db.execute(
+                "INSERT INTO division_assignments (season_id, club_id, gender, division) VALUES (991, ?, 'men', 3)",
+                [club_id],
+            )
 
     def row(id, category, club, score):
         return TeamRoundResult(
@@ -43,17 +44,49 @@ def test_senior_division_ranking_ties_and_juniors(test_db):
         row(3, "Men", "Gamma", 10),
         row(4, "U12B", "Alpha", 5),
         row(5, "Men", "Unknown", 5),
+        row(6, "Men", "Delta", 15),
     ]
     result = {r.id: r for r in with_divisions(test_db, 991, original)}
     assert (result[1].division, result[1].division_position) == (1, 1)
-    assert (result[2].division, result[2].division_position) == (3, 1)
-    assert (result[3].division, result[3].division_position) == (3, 1)
+    assert (result[2].division, result[2].division_position) == (3, 2)
+    assert (result[3].division, result[3].division_position) == (3, 2)
     assert result[4].division is None
-    assert result[5].division is None and result[5].division_position is None
+    assert (result[5].division, result[5].division_position) == (3, 1)
+    assert result[5].team is None
+    assert (result[6].division, result[6].division_position) == (3, 4)
+    default_team = result[6].team
+    assert default_team is not None
+    assert default_team.division is not None and default_team.division.number == 3
     team = result[1].team
     assert team is not None and team.club.id == 991
     assert team.division is not None and team.division.number == 1
     assert original[0].division is None
+
+
+def test_unassigned_standings_rank_in_division_three(test_db):
+    test_db.execute("INSERT INTO seasons (id, name) VALUES (991, 'Division test')")
+    test_db.execute(
+        "INSERT INTO clubs (id, name, oxl_code, is_oxfordshire_member) VALUES (991, 'Alpha', 'ALP', true)"
+    )
+    rows = [
+        TeamStanding(
+            id=i,
+            category="Women",
+            position=i,
+            team_name=club,
+            club=club,
+            team_label=None,
+            season_id=991,
+            total_score=score,
+            rounds_competed=1,
+            fixture_scores="{}",
+            is_imported=False,
+        )
+        for i, club, score in [(1, "Alpha", 20), (2, "Unknown", 10)]
+    ]
+    result = {row.id: row for row in with_divisions(test_db, 991, rows)}
+    assert (result[1].division, result[1].division_position) == (3, 2)
+    assert (result[2].division, result[2].division_position) == (3, 1)
 
 
 @pytest.mark.parametrize(

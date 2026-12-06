@@ -414,8 +414,8 @@ class TestRecalculate:
 
         panel = ResultsService(test_db).race_panel(team_fixture.id)
         assert panel.team_round_results[0].team_name == round_results[0].team_name
-        assert panel.team_round_results[0].division is None
-        assert panel.team_round_results[0].division_position is None
+        assert panel.team_round_results[0].division == 3
+        assert panel.team_round_results[0].division_position == 1
 
     def test_round_results_rank_teams_within_the_fixture(
         self, test_db: duckdb.DuckDBPyConnection
