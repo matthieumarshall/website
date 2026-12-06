@@ -689,7 +689,9 @@ def _insert_races(
     """
     sys.path.insert(0, str(_ROOT / "src"))
     from website import repository  # noqa: PLC0415
+    from website.services.result_identity import ResultIdentity  # noqa: PLC0415
 
+    identity = ResultIdentity.load(con) if not dry_run else None
     for race in races:
         print(f"    Race: '{race['name']}' ({len(race['results'])} result rows)")
         if logger:
@@ -717,9 +719,11 @@ def _insert_races(
         inserted = 0
 
         for r in race["results"]:
+            assert identity is not None
+            athlete_name, club = identity.normalise(r["athlete_name"], r["club"])
             # Check for duplicates if not forcing
             if not force and mh.result_exists(
-                con, race_obj.id, r["athlete_name"], r["time"]
+                con, race_obj.id, athlete_name, r["time"]
             ):
                 if logger:
                     logger.info(
@@ -735,14 +739,14 @@ def _insert_races(
                     con,
                     race_id=race_obj.id,
                     position=r["position"],
-                    athlete_name=r["athlete_name"],
+                    athlete_name=athlete_name,
                     time=r["time"],
                     category=r["category"],
                     gender=r["gender"],
                     race_number=r["race_number"],
                     category_position=r["category_position"],
                     gender_position=r["gender_position"],
-                    club=r["club"],
+                    club=club,
                 )
                 inserted += 1
                 if logger:

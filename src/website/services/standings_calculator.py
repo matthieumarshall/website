@@ -100,26 +100,15 @@ class _Scorers:
                 )
 
 
-def recalculate_standings(
-    db: Connection, season_id: int, *, in_transaction: bool = False
-) -> None:
-    """Recalculate and persist standings for *season_id*.
-
-    Loads the season's results (fixtures ordered by date), scores them with
-    pyresults entirely in memory, then replaces the calculated standings rows.
-    Rows with ``is_imported = true`` are left untouched. When called inside an
-    existing transaction, the caller owns its commit and rollback.
-    """
+def _score_season(
+    db: Connection, season_id: int
+) -> tuple[_Scorers, dict[str, int], str] | None:
     season = repository.get_season_by_id(db, season_id)
     if season is None:
         raise NotFoundError(f"Season {season_id} not found")
     fixtures = repository.list_fixtures_for_season(db, season_id)
     if not fixtures:
-        repository.replace_calculated_individual_standings(db, season_id, [])
-        repository.replace_calculated_team_standings(db, season_id, [])
-        return
-
-    # r1 = earliest fixture, r2 = next, …; must stay consistent across calls.
+        return None
     fingerprint = input_fingerprint(db, season_id)
     round_for_fixture = {f.id: f"r{i + 1}" for i, f in enumerate(fixtures)}
     scorers = _Scorers(
@@ -131,9 +120,36 @@ def recalculate_standings(
             db, scorers, fixture, round_for_fixture[fixture.id], season.name, clubs
         )
     scorers.run()
-
     fixture_for_round = {rn: fid for fid, rn in round_for_fixture.items()}
     _complete_missing_a_team_results(scorers, fixture_for_round)
+    return scorers, fixture_for_round, fingerprint
+
+
+def calculate_team_standings(
+    db: Connection, season_id: int
+) -> list[CalculatedTeamStanding]:
+    """Calculate team standings without modifying stored historical standings."""
+    calculation = _score_season(db, season_id)
+    if calculation is None:
+        return []
+    scorers, fixture_for_round, _ = calculation
+    return _team_rows(scorers.team_scores, fixture_for_round, scorers.team_penalties)
+
+
+def recalculate_standings(
+    db: Connection, season_id: int, *, in_transaction: bool = False
+) -> None:
+    """Recalculate a season, leaving imported standings untouched.
+
+    When called inside an existing transaction, the caller owns its commit and
+    rollback.
+    """
+    calculation = _score_season(db, season_id)
+    if calculation is None:
+        repository.replace_calculated_individual_standings(db, season_id, [])
+        repository.replace_calculated_team_standings(db, season_id, [])
+        return
+    scorers, fixture_for_round, fingerprint = calculation
     if not in_transaction:
         db.execute("BEGIN")
     try:
@@ -156,7 +172,9 @@ def recalculate_standings(
             db.execute("ROLLBACK")
         raise
     _logger.info(
-        "Standings recalculated for season %s (%d fixtures).", season_id, len(fixtures)
+        "Standings recalculated for season %s (%d fixtures).",
+        season_id,
+        len(fixture_for_round),
     )
 
 

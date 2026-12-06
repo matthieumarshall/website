@@ -1,5 +1,7 @@
 """Resolve imported names to member club identities without guessing."""
 
+import logging
+import re
 from collections import defaultdict
 
 from website import repository
@@ -12,7 +14,9 @@ from website.repository import club_aliases
 
 def normalise_name(name: str) -> str:
     """Normalise case and whitespace without changing a club's display name."""
-    return " ".join(name.split()).casefold()
+    name = name.casefold().replace("&", " and ")
+    name = re.sub(r"[^\w]+", " ", name)
+    return " ".join(name.split())
 
 
 def list_aliases(db: Connection) -> list[ClubAlias]:
@@ -27,7 +31,9 @@ class ClubRegistry:
         self.clubs = {club.id: club for club in clubs}
         names: dict[str, set[int]] = defaultdict(set)
         for club in clubs:
-            names[normalise_name(club.name)].add(club.id)
+            for value in (club.name, club.oxl_code, club.opentrack_code):
+                if value:
+                    names[normalise_name(value)].add(club.id)
         for alias in aliases:
             if alias.club_id in self.clubs:
                 names[normalise_name(alias.name)].add(alias.club_id)
@@ -43,6 +49,11 @@ class ClubRegistry:
         ids = self._names.get(normalise_name(name or ""), set())
         return self.clubs[next(iter(ids))] if len(ids) == 1 else None
 
+    def canonical_name(self, name: str | None) -> str | None:
+        """Use the registered full name when the identity is unambiguous."""
+        club = self.resolve(name)
+        return club.name if club else name
+
     def contains_name(self, name: str) -> bool:
         """Return whether a name is already used, including ambiguous names."""
         return normalise_name(name) in self._names
@@ -50,6 +61,39 @@ class ClubRegistry:
     def owners(self, name: str) -> set[int]:
         """Return all clubs that claim a name, including ambiguous matches."""
         return set(self._names.get(normalise_name(name), set()))
+
+
+def canonical_team_name(
+    registry: ClubRegistry, name: str, club: str | None, label: str | None
+) -> tuple[str, str | None, str | None]:
+    """Standardise only when the team text and club agree unambiguously."""
+    by_club = registry.resolve(club)
+    by_name = registry.resolve(name)
+    match = re.match(r"^(.*?)\s+([A-Z])$", name)
+    suffix = None
+    if by_name is None and match:
+        by_name = registry.resolve(match.group(1))
+        if by_name is not None:
+            suffix = match.group(2)
+    if by_club is None and club and normalise_name(club) == normalise_name(name):
+        by_club = by_name
+
+    conflict = (
+        (by_club is not None and by_name is None)
+        or (by_club is not None and by_name is not None and by_club.id != by_name.id)
+        or (club and by_club is None and by_name is not None)
+        or (label and suffix and label != suffix)
+    )
+    if conflict:
+        logging.getLogger(__name__).warning(
+            "Conflicting team identity: team=%r club=%r label=%r", name, club, label
+        )
+        return name, club, label
+    found = by_name or by_club
+    if found is None:
+        return name, club, label
+    label = label or suffix
+    return f"{found.name} {label}" if label else found.name, found.name, label
 
 
 class ClubIdentityService:
