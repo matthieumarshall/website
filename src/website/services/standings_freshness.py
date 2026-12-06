@@ -19,7 +19,9 @@ def input_fingerprint(db: Connection, season_id: int) -> str:
         "ORDER BY f.id, r.id, x.id",
         [season_id],
     ).fetchall()
-    clubs = db.execute("SELECT id, name FROM clubs ORDER BY id").fetchall()
+    clubs = db.execute(
+        "SELECT id, name, oxl_code, opentrack_code FROM clubs ORDER BY id"
+    ).fetchall()
     aliases = db.execute(
         "SELECT club_id, name FROM club_aliases ORDER BY club_id, name"
     ).fetchall()

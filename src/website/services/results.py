@@ -16,6 +16,8 @@ from website.models import Fixture, Race, Result, Season, TeamRoundResult
 from website.models.results import RaceWithResults
 from website.services._common import found
 from website.services.archive import stored_file
+from website.services.club_identity import ClubRegistry
+from website.services.name_normalisation import clean_athlete_name
 from website.services.standings_calculator import recalculate_standings
 from website.services.standings_categories import (
     add_oxl_categories,
@@ -336,14 +338,16 @@ class ResultsService:
                 self._db,
                 race_id,
                 position,
-                athlete_name.strip(),
+                clean_athlete_name(athlete_name),
                 time.strip(),
                 category.strip(),
                 gender.strip(),
                 race_number,
                 category_position,
                 gender_position,
-                club.strip() if club else None,
+                ClubRegistry.load(self._db).canonical_name(
+                    club.strip() if club else None
+                ),
             )
             return found(
                 repository.lock_result(self._db, result.id), "Result not found"
@@ -375,14 +379,16 @@ class ResultsService:
                     self._db,
                     result_id,
                     position,
-                    athlete_name.strip(),
+                    clean_athlete_name(athlete_name),
                     time.strip(),
                     category.strip(),
                     gender.strip(),
                     race_number,
                     category_position,
                     gender_position,
-                    club.strip() if club else None,
+                    ClubRegistry.load(self._db).canonical_name(
+                        club.strip() if club else None
+                    ),
                 ),
                 "Result not found",
             )

@@ -28,6 +28,7 @@ def imported_club_names(db: Connection) -> list[str]:
     """Return distinct names used in results and team standings."""
     rows = db.execute(
         "SELECT DISTINCT club FROM results WHERE club IS NOT NULL "
+        "UNION SELECT DISTINCT club FROM individual_standings WHERE club IS NOT NULL "
         "UNION SELECT DISTINCT club FROM team_standings WHERE club IS NOT NULL "
         "UNION SELECT DISTINCT club FROM team_round_results WHERE club IS NOT NULL "
         "ORDER BY club"

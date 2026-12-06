@@ -13,6 +13,8 @@ from website import repository
 from website.db import Connection
 from website.errors import ConflictError, NotFoundError, ValidationError
 from website.models import ParsedResult, Race, Result
+from website.services.club_identity import ClubRegistry
+from website.services.name_normalisation import clean_athlete_name
 from website.services.standings_calculator import recalculate_standings
 from website.services.standings_categories import (
     add_oxl_categories,
@@ -92,6 +94,7 @@ def _parse_csv_row(row: list[str], col_map: dict[str, int]) -> ParsedResult | No
     last = _get_field(row, col_map, "last_name")
     full_name = _get_field(row, col_map, "name")
     athlete_name = f"{first} {last}" if first and last else full_name or first or last
+    athlete_name = clean_athlete_name(athlete_name)
     if athlete_name == "Victoria B÷deker":
         athlete_name = "Victoria Bödeker"
     if not position_text or not athlete_name:
@@ -148,17 +151,33 @@ def parse_csv_results(csv_text: str) -> list[ParsedResult]:
     return sorted(results, key=lambda result: result.position)
 
 
-def _identity(number: int | None, name: str, club: str | None) -> str:
+def _identity(
+    number: int | None,
+    name: str,
+    club: str | None,
+    registry: ClubRegistry | None = None,
+) -> str:
     if number is not None:
         return f"number:{number}"
-    return f"name:{name.strip().casefold()}|{(club or '').strip().casefold()}"
+    club = registry.canonical_name(club) if registry else club
+    return (
+        f"name:{clean_athlete_name(name).casefold()}|{(club or '').strip().casefold()}"
+    )
 
 
-def _protected_keys(protected: list[Result], incoming_keys: list[str]) -> set[str]:
+def _protected_keys(
+    protected: list[Result], incoming_keys: list[str], registry: ClubRegistry
+) -> set[str]:
     protected_by_key: dict[str, int] = {}
     for result in protected:
-        current_key = _identity(result.race_number, result.athlete_name, result.club)
-        for key in {current_key, result.external_key or current_key}:
+        current_key = _identity(
+            result.race_number, result.athlete_name, result.club, registry
+        )
+        external_key = result.external_key or current_key
+        if external_key.startswith("name:") and "|" in external_key:
+            name, club = external_key[5:].split("|", 1)
+            external_key = _identity(None, name, club, registry)
+        for key in {current_key, external_key}:
             owner = protected_by_key.get(key)
             if owner is not None and owner != result.id:
                 raise ValidationError(
@@ -205,6 +224,11 @@ class ResultsImportService:
         if fixture is None:
             raise NotFoundError("Fixture not found")
 
+        registry = ClubRegistry.load(self._db)
+        parsed_results = [
+            r.model_copy(update={"club": registry.canonical_name(r.club)})
+            for r in parsed_results
+        ]
         incoming_keys = [
             _identity(r.race_number, r.athlete_name, r.club) for r in parsed_results
         ]
@@ -217,7 +241,7 @@ class ResultsImportService:
             for r in repository.list_results_for_race(self._db, race.id)
             if r.is_locked or r.source == "manual"
         ]
-        protected_set = _protected_keys(protected, incoming_keys)
+        protected_set = _protected_keys(protected, incoming_keys, registry)
         rows = [
             (
                 race.id,

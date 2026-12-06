@@ -121,6 +121,8 @@ layers = [
     "website.integrations | website.repository",
     "website.models",
 ]
+# One-time transactional data migration is invoked by the database bootstrap.
+ignore_imports = ["website.db -> website.services.standardise_migration"]
 
 [[tool.importlinter.contracts]]
 name = "Business layers are framework-independent"

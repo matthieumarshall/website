@@ -1,5 +1,6 @@
 """Resolve imported names to member club identities without guessing."""
 
+import re
 from collections import defaultdict
 
 from website import repository
@@ -12,7 +13,9 @@ from website.repository import club_aliases
 
 def normalise_name(name: str) -> str:
     """Normalise case and whitespace without changing a club's display name."""
-    return " ".join(name.split()).casefold()
+    name = name.casefold().replace("&", " and ")
+    name = re.sub(r"[^\w]+", " ", name)
+    return " ".join(name.split())
 
 
 def list_aliases(db: Connection) -> list[ClubAlias]:
@@ -27,7 +30,9 @@ class ClubRegistry:
         self.clubs = {club.id: club for club in clubs}
         names: dict[str, set[int]] = defaultdict(set)
         for club in clubs:
-            names[normalise_name(club.name)].add(club.id)
+            for value in (club.name, club.oxl_code, club.opentrack_code):
+                if value:
+                    names[normalise_name(value)].add(club.id)
         for alias in aliases:
             if alias.club_id in self.clubs:
                 names[normalise_name(alias.name)].add(alias.club_id)
@@ -43,6 +48,11 @@ class ClubRegistry:
         ids = self._names.get(normalise_name(name or ""), set())
         return self.clubs[next(iter(ids))] if len(ids) == 1 else None
 
+    def canonical_name(self, name: str | None) -> str | None:
+        """Use the registered full name when the identity is unambiguous."""
+        club = self.resolve(name)
+        return club.name if club else name
+
     def contains_name(self, name: str) -> bool:
         """Return whether a name is already used, including ambiguous names."""
         return normalise_name(name) in self._names
@@ -50,6 +60,23 @@ class ClubRegistry:
     def owners(self, name: str) -> set[int]:
         """Return all clubs that claim a name, including ambiguous matches."""
         return set(self._names.get(normalise_name(name), set()))
+
+
+def canonical_team_name(
+    registry: ClubRegistry, name: str, club: str | None, label: str | None
+) -> tuple[str, str | None, str | None]:
+    """Resolve team text, recovering a trailing team letter when needed."""
+    found = registry.resolve(club)
+    match = re.match(r"^(.*?)\s+([A-Z])$", name)
+    if found is None and match:
+        found = registry.resolve(match.group(1))
+    if found is None:
+        found = registry.resolve(name)
+    if found is None:
+        return name, club, label
+    if not label and match and registry.resolve(match.group(1)) == found:
+        label = match.group(2)
+    return f"{found.name} {label}" if label else found.name, found.name, label
 
 
 class ClubIdentityService:

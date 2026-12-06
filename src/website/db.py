@@ -44,8 +44,32 @@ def run_migrations(
 
     for migration_file in sorted(migrations_dir.glob("*.sql")):
         if migration_file.name not in applied:
-            con.execute(migration_file.read_text(encoding="utf-8"))
-            con.execute(
-                "INSERT INTO _migrations (filename) VALUES (?)",
-                [migration_file.name],
-            )
+            if migration_file.name == "0035_standardise_result_names.sql":
+                from website.services.standardise_migration import (  # noqa: PLC0415
+                    upgrade_clubs,
+                    upgrade_results,
+                )
+
+                con.execute("BEGIN")
+                try:
+                    before, after = migration_file.read_text(encoding="utf-8").split(
+                        "-- CLUB_CODE_UPDATE", 1
+                    )
+                    con.execute(before)
+                    upgrade_clubs(con)
+                    con.execute(after)
+                    upgrade_results(con)
+                    con.execute(
+                        "INSERT INTO _migrations (filename) VALUES (?)",
+                        [migration_file.name],
+                    )
+                    con.execute("COMMIT")
+                except Exception:
+                    con.execute("ROLLBACK")
+                    raise
+            else:
+                con.execute(migration_file.read_text(encoding="utf-8"))
+                con.execute(
+                    "INSERT INTO _migrations (filename) VALUES (?)",
+                    [migration_file.name],
+                )

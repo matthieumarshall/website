@@ -508,6 +508,10 @@ def _insert_individual(
             print(f"    … and {len(rows) - 5} more")
         return
 
+    from website.services.club_identity import ClubRegistry
+    from website.services.name_normalisation import clean_athlete_name
+
+    registry = ClubRegistry.load(con)
     con.executemany(
         "INSERT INTO individual_standings"
         " (season_id, category, position, athlete_name, club,"
@@ -518,8 +522,8 @@ def _insert_individual(
                 r["season_id"],
                 r["category"],
                 r["position"],
-                r["athlete_name"],
-                r["club"],
+                clean_athlete_name(r["athlete_name"]),
+                registry.canonical_name(r["club"]),
                 r["total_score"],
                 r["rounds_competed"],
                 r["fixture_scores"],
@@ -567,6 +571,13 @@ def _insert_team(
             print(f"    … and {len(rows) - 5} more")
         return
 
+    from website.services.club_identity import ClubRegistry, canonical_team_name
+
+    registry = ClubRegistry.load(con)
+    canonical = [
+        canonical_team_name(registry, r["team_name"], r["club"], r["team_label"])
+        for r in rows
+    ]
     con.executemany(
         "INSERT INTO team_standings"
         " (season_id, category, position, team_name, club, team_label,"
@@ -577,14 +588,12 @@ def _insert_team(
                 r["season_id"],
                 r["category"],
                 r["position"],
-                r["team_name"],
-                r["club"],
-                r["team_label"],
+                *identity,
                 r["total_score"],
                 r["rounds_competed"],
                 r["fixture_scores"],
             ]
-            for r in rows
+            for r, identity in zip(rows, canonical, strict=True)
         ],
     )
 
