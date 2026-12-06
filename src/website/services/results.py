@@ -16,8 +16,7 @@ from website.models import Fixture, Race, Result, Season, TeamRoundResult
 from website.models.results import RaceWithResults
 from website.services._common import found
 from website.services.archive import stored_file
-from website.services.club_identity import ClubRegistry
-from website.services.name_normalisation import clean_athlete_name
+from website.services.result_identity import ResultIdentity
 from website.services.standings_calculator import recalculate_standings
 from website.services.standings_categories import (
     add_oxl_categories,
@@ -333,21 +332,20 @@ class ResultsService:
             raise NotFoundError("Race not found")
         if not athlete_name.strip() or not time.strip() or not category.strip():
             raise ValidationError("Name, time and category are required")
+        athlete_name, club = ResultIdentity.load(self._db).normalise(athlete_name, club)
         with self._result_change(race_id):
             result = repository.create_result(
                 self._db,
                 race_id,
                 position,
-                clean_athlete_name(athlete_name),
+                athlete_name,
                 time.strip(),
                 category.strip(),
                 gender.strip(),
                 race_number,
                 category_position,
                 gender_position,
-                ClubRegistry.load(self._db).canonical_name(
-                    club.strip() if club else None
-                ),
+                club,
             )
             return found(
                 repository.lock_result(self._db, result.id), "Result not found"
@@ -373,22 +371,21 @@ class ResultsService:
         )
         if result.race_id != race_id:
             raise NotFoundError("Result not found")
+        athlete_name, club = ResultIdentity.load(self._db).normalise(athlete_name, club)
         with self._result_change(race_id):
             return found(
                 repository.update_result(
                     self._db,
                     result_id,
                     position,
-                    clean_athlete_name(athlete_name),
+                    athlete_name,
                     time.strip(),
                     category.strip(),
                     gender.strip(),
                     race_number,
                     category_position,
                     gender_position,
-                    ClubRegistry.load(self._db).canonical_name(
-                        club.strip() if club else None
-                    ),
+                    club,
                 ),
                 "Result not found",
             )

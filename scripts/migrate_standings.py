@@ -508,10 +508,9 @@ def _insert_individual(
             print(f"    … and {len(rows) - 5} more")
         return
 
-    from website.services.club_identity import ClubRegistry
-    from website.services.name_normalisation import clean_athlete_name
+    from website.services.result_identity import ResultIdentity
 
-    registry = ClubRegistry.load(con)
+    identity = ResultIdentity.load(con)
     con.executemany(
         "INSERT INTO individual_standings"
         " (season_id, category, position, athlete_name, club,"
@@ -522,8 +521,7 @@ def _insert_individual(
                 r["season_id"],
                 r["category"],
                 r["position"],
-                clean_athlete_name(r["athlete_name"]),
-                registry.canonical_name(r["club"]),
+                *identity.normalise(r["athlete_name"], r["club"]),
                 r["total_score"],
                 r["rounds_competed"],
                 r["fixture_scores"],

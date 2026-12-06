@@ -256,3 +256,27 @@ def test_upgrade_refreshes_calculated_standings(test_db):
         ("Jane Doe", "Headington RoadRunners")
     ]
     assert not StandingsService(test_db).overview(season.id).stale
+
+
+def test_result_identity_normalises_names_clubs_and_legacy_keys(test_db):
+    from website.services.result_identity import ResultIdentity
+
+    club = repository.create_club(test_db, name="Example Runners", oxl_code="EX")
+    test_db.execute(
+        "INSERT INTO club_aliases (club_id, name) VALUES (?, ?)",
+        [club.id, "Example RC"],
+    )
+    identity = ResultIdentity.load(test_db)
+    assert identity.normalise(" Jane Doe (2C) ", " Example RC ") == (
+        "Jane Doe",
+        "Example Runners",
+    )
+    assert identity.key(None, "Jane Doe (2C)", "EX") == identity.key(
+        None, "Jane Doe", "Example RC"
+    )
+    assert identity.normalise_external_key("name:jane doe (2c)|example rc") == (
+        identity.key(None, "Jane Doe", "EX")
+    )
+    assert identity.key(42, "Jane Doe", "EX") == "number:42"
+    assert identity.normalise_external_key("number:42") == "number:42"
+    assert identity.normalise("Jane Doe", " Unknown ") == ("Jane Doe", "Unknown")

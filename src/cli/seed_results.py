@@ -27,8 +27,7 @@ import duckdb
 
 from website import repository
 from website.db import get_db_path, run_migrations
-from website.services.club_identity import ClubRegistry
-from website.services.name_normalisation import clean_athlete_name
+from website.services.result_identity import ResultIdentity
 
 _REQUIRED_HEADERS = {"position", "athlete_name", "time", "category", "gender"}
 _OPTIONAL_HEADERS = {"race_number", "category_position", "gender_position", "club"}
@@ -213,18 +212,21 @@ def _import_results(
     if not rows:
         raise ValueError("CSV file contains no data rows.")
 
-    registry = ClubRegistry.load(con)
+    identity = ResultIdentity.load(con)
     con.execute("BEGIN")
     try:
         race = repository.create_race(con, fixture_id=fixture.id, name=race_name)
         inserted = 0
         for i, row in enumerate(rows, start=2):  # line 2 = first data row
             try:
+                athlete_name, club = identity.normalise(
+                    row["athlete_name"], row.get("club")
+                )
                 repository.create_result(
                     con,
                     race_id=race.id,
                     position=int(row["position"].strip()),
-                    athlete_name=clean_athlete_name(row["athlete_name"]),
+                    athlete_name=athlete_name,
                     time=row["time"].strip(),
                     category=_normalise_category(
                         row["category"].strip(), row.get("gender", "")
@@ -233,7 +235,7 @@ def _import_results(
                     race_number=_int_or_none(row.get("race_number", "")),
                     category_position=_int_or_none(row.get("category_position", "")),
                     gender_position=_int_or_none(row.get("gender_position", "")),
-                    club=registry.canonical_name(row.get("club", "").strip() or None),
+                    club=club,
                 )
                 inserted += 1
             except (ValueError, KeyError) as exc:
