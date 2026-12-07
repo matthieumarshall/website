@@ -293,6 +293,10 @@
   ],
   [
     "GET",
+    "/status/logs"
+  ],
+  [
+    "GET",
     "/status/summary"
   ],
   [
