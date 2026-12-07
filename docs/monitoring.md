@@ -12,18 +12,22 @@ returns 200 for degraded resource pressure; inspect the status page for details.
 
 The status page shows current readings, not historical uptime. CPU and load are
 sampled periodically, so a brief spike may be missed. The admin view shows exact
-measurements, including database and write-ahead-log sizes. Disk capacity refers
-to the filesystems used by the site; DuckDB does not have a separate fixed size
-limit. Configure external monitoring and its notification destination separately.
+measurements, including database and write-ahead-log sizes. Signed-in admins and
+content creators can also view the website application log feed. It holds at most
+the latest 200 records in process memory and is cleared when the process restarts;
+it does not read the system journal. Disk capacity refers to the filesystems used
+by the site; DuckDB does not have a separate fixed size limit. Configure external
+monitoring and its notification destination separately.
 
 `/health` remains public and returns coarse indicators only. Detailed figures on
 `/status` and `/status/summary` require an administrator's existing signed-in
-session; neither endpoint accepts a username or password in a URL or query.
+session. The log feed at `/status/logs` requires an admin or content creator
+session. These endpoints do not accept a username or password in a URL or query.
 
 Health requests are limited to 120 per minute per client and 3,600 per minute
-across all clients. The two status routes share a separate budget of 120 per
-minute per client and 1,800 per minute across all clients. When a budget is
-exhausted, the server returns HTTP 429 with a `Retry-After` header in seconds;
+across all clients. The status page, summary, and log feed share a separate
+budget of 120 per minute per client and 1,800 per minute across all clients. When
+a budget is exhausted, the server returns HTTP 429 with a `Retry-After` header in seconds;
 clients should wait at least that long before retrying. The server uses fixed
 one-minute windows, not exponential delays. The status page pauses automatic
 refreshes until the retry period expires. Health and status have separate

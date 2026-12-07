@@ -14,6 +14,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from website.config import Settings
 from website.db import connect, run_migrations
 from website.services.health import HealthSampler
+from website.services.log_feed import install_log_capture
 from website.services.standardise_followup import complete_standardisation
 from website.web.handlers import register_exception_handlers
 from website.web.middleware import SecurityHeadersMiddleware
@@ -76,6 +77,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     app = FastAPI(lifespan=_lifespan(settings))
     app.state.settings = settings
+    app.state.log_buffer = install_log_capture()
     app.state.renderer = Renderer(
         settings.templates_dir, settings.stripe_publishable_key
     )

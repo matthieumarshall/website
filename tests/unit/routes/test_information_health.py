@@ -12,6 +12,7 @@ from limits import parse
 from website import repository
 from website.main import app
 from website.models.health import DiskMeasurement, Measurements
+from website.services.log_feed import LogBuffer, LogEntry
 from website.web.rate_limit import limiter
 
 
@@ -158,6 +159,50 @@ def test_admin_size_format_boundaries_and_missing_values(admin_client, health_sa
     page = admin_client.get("/status/summary").text
     assert "Database size: Not applicable" in page
     assert "write-ahead log: Not applicable" in page
+
+
+def test_status_log_feed_is_staff_only_and_shows_newest_entries(
+    monkeypatch,
+    test_client,
+    club_manager_client,
+    admin_client,
+    content_creator_client,
+):
+    buffer = LogBuffer(capacity=2)
+    monkeypatch.setattr(app.state, "log_buffer", buffer)
+    now = datetime.now(UTC)
+    buffer.append(LogEntry(now, "WARNING", "website.example", "older entry"))
+    buffer.append(LogEntry(now, "ERROR", "website.example", "<script>newer</script>"))
+    buffer.append(LogEntry(now, "INFO", "website.example", "newest entry"))
+
+    for client in (admin_client, content_creator_client):
+        page = client.get("/status")
+        assert page.status_code == 200
+        assert 'id="status-log-feed"' in page.text
+        assert "Website logs" in page.text
+        assert "Administrator details" not in page.text
+        feed = client.get("/status/logs")
+        assert feed.status_code == 200
+        assert feed.headers["cache-control"] == "no-store"
+        assert "Cookie" in feed.headers["vary"]
+        assert "1 older log entry rolled out" in feed.text
+        assert "newest entry" in feed.text
+        assert "&lt;script&gt;newer&lt;/script&gt;" in feed.text
+        assert "older entry" not in feed.text
+        assert feed.text.index("newest entry") < feed.text.index("&lt;script&gt;newer")
+
+    assert 'id="status-log-feed"' not in test_client.get("/status").text
+    anonymous_feed = test_client.get("/status/logs", follow_redirects=False)
+    assert anonymous_feed.status_code == 302
+    manager_feed = club_manager_client.get("/status/logs")
+    assert manager_feed.status_code == 403, manager_feed.text
+
+
+def test_status_log_feed_empty_state(admin_client, monkeypatch):
+    monkeypatch.setattr(app.state, "log_buffer", LogBuffer())
+    response = admin_client.get("/status/logs")
+    assert response.status_code == 200
+    assert "No website logs have been captured" in response.text
 
 
 def test_health_unavailable_and_pressure(test_client, health_sample):
