@@ -34,3 +34,15 @@ def test_website_logging_is_captured_with_exception_details():
     assert captured.level == "ERROR"
     assert captured.logger == "website.services.log_feed_test"
     assert marker in captured.message
+
+
+def test_info_logs_are_captured():
+    buffer = install_log_capture()
+    logger = logging.getLogger("website.services.log_feed_test")
+    marker = "low-volume-info-marker"
+
+    logger.info(marker)
+
+    entries, _ = buffer.snapshot()
+    captured = next(entry for entry in reversed(entries) if entry.message == marker)
+    assert captured.level == "INFO"

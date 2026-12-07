@@ -1,5 +1,7 @@
 """Editable rich-text pages: rules, administration guides and news posts."""
 
+import logging
+
 from website import repository
 from website.content import ADMIN_GUIDES, RULES_PAGE_SLUG, AdminGuide
 from website.db import Connection
@@ -7,6 +9,8 @@ from website.models import PaginatedPosts, Post, PostCreate
 from website.models.forms import PostForm
 from website.richtext import sanitise_html
 from website.services._common import found
+
+_logger = logging.getLogger(__name__)
 
 
 class PageService:
@@ -72,12 +76,14 @@ class PostService:
     def create(self, form: PostForm, author_id: int) -> Post:
         """Create a post with sanitised content."""
         validated = PostCreate(title=form.title, content=sanitise_html(form.content))
-        return repository.create_post(
+        post = repository.create_post(
             self._db,
             title=validated.title,
             content=validated.content,
             author_id=author_id,
         )
+        _logger.info("News post created: post_id=%s", post.id)
+        return post
 
     def update(self, post_id: int, form: PostForm) -> None:
         """Update a post with sanitised content."""
@@ -85,7 +91,9 @@ class PostService:
         repository.update_post(
             self._db, post_id=post_id, title=validated.title, content=validated.content
         )
+        _logger.info("News post updated: post_id=%s", post_id)
 
     def delete(self, post_id: int) -> None:
         """Delete a post."""
         repository.delete_post(self._db, post_id)
+        _logger.info("News post deleted: post_id=%s", post_id)

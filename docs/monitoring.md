@@ -15,9 +15,10 @@ sampled periodically, so a brief spike may be missed. The admin view shows exact
 measurements, including database and write-ahead-log sizes. Signed-in admins and
 content creators can also view the website application log feed. It holds at most
 the latest 200 records in process memory and is cleared when the process restarts;
-it does not read the system journal. Disk capacity refers to the filesystems used
-by the site; DuckDB does not have a separate fixed size limit. Configure external
-monitoring and its notification destination separately.
+it does not read the system journal. Website INFO and higher records are also
+written to stderr for the service journal. Disk capacity refers to the filesystems
+used by the site; DuckDB does not have a separate fixed size limit. Configure
+external monitoring and its notification destination separately.
 
 `/health` remains public and returns coarse indicators only. Detailed figures on
 `/status` and `/status/summary` require an administrator's existing signed-in

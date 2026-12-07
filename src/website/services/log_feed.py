@@ -82,11 +82,29 @@ class _CaptureHandler(logging.Handler):
 
 _log_buffer = LogBuffer()
 _capture_handler = _CaptureHandler(_log_buffer)
+_stream_handler = logging.StreamHandler()
+_stream_handler.setLevel(logging.INFO)
+_stream_handler.setFormatter(logging.Formatter("%(message)s"))
+
+
+def _has_output_handler(logger: logging.Logger) -> bool:
+    """Return whether this logger chain already has a real output handler."""
+    current_logger: logging.Logger | None = logger
+    while current_logger is not None:
+        if any(handler is not _capture_handler for handler in current_logger.handlers):
+            return True
+        if not current_logger.propagate:
+            break
+        current_logger = current_logger.parent
+    return False
 
 
 def install_log_capture() -> LogBuffer:
-    """Install one capture handler for website loggers and return its buffer."""
+    """Install INFO output and capture for website loggers."""
     logger = logging.getLogger("website")
+    logger.setLevel(logging.INFO)
     if not any(handler is _capture_handler for handler in logger.handlers):
         logger.addHandler(_capture_handler)
+    if not _has_output_handler(logger):
+        logger.addHandler(_stream_handler)
     return _log_buffer

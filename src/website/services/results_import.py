@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import logging
 from collections.abc import Iterator
 
 from pydantic import BaseModel, ConfigDict
@@ -23,6 +24,8 @@ from website.services.standings_categories import (
     scoring_category,
     team_race_name,
 )
+
+_logger = logging.getLogger(__name__)
 
 _CSV_COL_MAPPINGS: list[tuple[tuple[str, ...], tuple[str, ...], str]] = [
     (("pos",), ("cat", "gen"), "position"),
@@ -275,6 +278,15 @@ class ResultsImportService:
                 warnings.append(
                     f"{result.athlete_name} ({result.category or 'missing category'})"
                 )
+
+        _logger.info(
+            "Imported results for race_id=%s fixture_id=%s: "
+            "%s finishers; %s protected results retained",
+            race.id,
+            fixture_id,
+            len(rows),
+            len(protected),
+        )
 
         return ResultsImportSummary(
             race_id=race.id,
