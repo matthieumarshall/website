@@ -7,6 +7,9 @@
 </div>
 <p>Current website availability and server resource pressure.</p>
 {% include "_status_summary.html" %}
+{% if is_staff %}
+{% include "_status_log_feed.html" %}
+{% endif %}
 {% endblock %}
 {% block extra_scripts %}
 <script src="/static/status-refresh.js"></script>

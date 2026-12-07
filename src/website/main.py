@@ -1,5 +1,6 @@
 """Application factory: ``uvicorn website.main:app``."""
 
+import logging
 import mimetypes
 from collections.abc import AsyncIterator, Callable
 from contextlib import (
@@ -14,6 +15,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from website.config import Settings
 from website.db import connect, run_migrations
 from website.services.health import HealthSampler
+from website.services.log_feed import install_log_capture
 from website.services.standardise_followup import complete_standardisation
 from website.web.handlers import register_exception_handlers
 from website.web.middleware import SecurityHeadersMiddleware
@@ -26,6 +28,8 @@ from website.web.stored_files import StoredFiles
 # Windows, mimetypes can return text/plain for .js and browsers refuse it.
 mimetypes.add_type("application/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
+
+_logger = logging.getLogger(__name__)
 
 
 def _lifespan(
@@ -40,9 +44,11 @@ def _lifespan(
         sampler = HealthSampler(con, settings)
         app.state.health_sampler = sampler
         sampler.start()
+        _logger.info("Website application started")
         try:
             yield
         finally:
+            _logger.info("Website application stopping")
             sampler.stop()
             con.close()
 
@@ -76,6 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     app = FastAPI(lifespan=_lifespan(settings))
     app.state.settings = settings
+    app.state.log_buffer = install_log_capture()
     app.state.renderer = Renderer(
         settings.templates_dir, settings.stripe_publishable_key
     )

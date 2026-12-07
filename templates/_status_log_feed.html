@@ -1,0 +1,24 @@
+<section id="status-log-feed" class="card mb-3" hx-get="/status/logs" hx-trigger="every 30s" hx-swap="outerHTML" aria-label="Website logs">
+  <div class="card-body">
+    <h2 class="h5">Website logs</h2>
+    {% if dropped %}
+    <p class="small text-muted">{{ dropped }} older log {{ 'entry' if dropped == 1 else 'entries' }} rolled out of this process's in-memory feed.</p>
+    {% endif %}
+    {% if log_entries %}
+    <ol class="list-unstyled mb-0">
+      {% for entry in log_entries %}
+      <li class="border-top py-2">
+        <div class="small text-muted">
+          <time datetime="{{ entry.timestamp.isoformat() }}">{{ entry.timestamp.strftime('%Y-%m-%d %H:%M:%S UTC') }}</time>
+          <span class="badge text-bg-secondary">{{ entry.level }}</span>
+          <code>{{ entry.logger }}</code>
+        </div>
+        <pre class="mb-0 text-wrap">{{ entry.message }}</pre>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="mb-0 text-muted">No website logs have been captured since this process started.</p>
+    {% endif %}
+  </div>
+</section>
