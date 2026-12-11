@@ -5,14 +5,17 @@ from pathlib import Path
 
 import duckdb
 
-from website.migrations import m0035
+from website.migrations import m0035, m0036
 
 DEFAULT_DB_PATH = Path("data") / "app.duckdb"
 DEFAULT_MIGRATIONS_DIR = Path("migrations")
 
 Connection = duckdb.DuckDBPyConnection
 
-_DATA_MIGRATIONS = {"0035_standardise_result_names.sql": m0035.apply}
+_DATA_MIGRATIONS = {
+    "0035_standardise_result_names.sql": m0035.apply,
+    "0036_alchester_rc_alias.sql": m0036.apply,
+}
 
 
 def get_db_path() -> str:
