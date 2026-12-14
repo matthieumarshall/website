@@ -142,7 +142,7 @@ def test_name_correction_migration_repairs_existing_results_and_standings(test_d
     assert members == ["Victoria Bödeker (1)", "Another B÷deker (2)"]
 
 
-def test_missing_a_team_round_gets_penalties_b_team_round_stays_blank(test_db):
+def test_missing_team_rounds_get_penalties(test_db):
     season = repository.create_season(test_db, "2025-26")
     for code, name in (("ALP", "Alpha"), ("BET", "Beta")):
         club = repository.create_club(test_db, name, code)
@@ -190,9 +190,10 @@ def test_missing_a_team_round_gets_penalties_b_team_round_stays_blank(test_db):
     assert str(fixtures[2].id) not in beta.scores_by_fixture
     assert beta.rounds_competed == 1
     assert beta.total_score == sum(range(15, 22)) + 63
-    assert str(fixtures[1].id) not in alpha_b.scores_by_fixture
+    assert alpha_b.scores_by_fixture[str(fixtures[1].id)] == 63
+    assert str(fixtures[2].id) not in alpha_b.scores_by_fixture
     assert alpha_b.rounds_competed == 1
-    assert alpha_b.total_score == sum(range(8, 15))
+    assert alpha_b.total_score == sum(range(8, 15)) + 63
     assert alpha_b.division_position == 2
     round_two = repository.list_team_round_results_for_fixture(
         test_db, fixtures[1].id, "Men"
@@ -200,7 +201,65 @@ def test_missing_a_team_round_gets_penalties_b_team_round_stays_blank(test_db):
     penalty_row = next(row for row in round_two if row.team_name == "Beta A")
     assert penalty_row.score == 63
     assert penalty_row.scoring_members == ["Penalty (9)"] * 7
-    assert all(row.team_name != "Alpha B" for row in round_two)
+    alpha_penalty = next(row for row in round_two if row.team_name == "Alpha B")
+    assert alpha_penalty.score == 63
+    assert alpha_penalty.scoring_members == ["Penalty (9)"] * 7
+
+
+def test_later_team_gets_penalties_for_previous_rounds_and_ranks_correctly(test_db):
+    season = repository.create_season(test_db, "2026-2027")
+    fixtures = []
+    for number, count in enumerate((14, 14, 21, 14), 1):
+        fixture = repository.create_fixture(
+            test_db,
+            season.id,
+            f"Round {number}",
+            f"2026-10-0{number}",
+            "Park",
+            "",
+            [],
+            "",
+        )
+        fixtures.append(fixture)
+        race = repository.create_race(test_db, fixture.id, "Men")
+        for position in range(1, count + 1):
+            repository.create_result(
+                test_db,
+                race.id,
+                position,
+                f"Runner {number} {position}",
+                "30:00",
+                "SM",
+                "M",
+                club="Oxford City AC",
+            )
+
+    service = StandingsService(test_db)
+    service.recalculate(season.id)
+    rows = {
+        row.team_name: row
+        for row in service.table(season.id, "Men", "team").rows
+        if isinstance(row, TeamStanding)
+    }
+    b_team, c_team = rows["Oxford City AC B"], rows["Oxford City AC C"]
+    assert c_team.scores_by_fixture == {
+        str(fixtures[0].id): 105,
+        str(fixtures[1].id): 105,
+        str(fixtures[2].id): sum(range(15, 22)),
+        str(fixtures[3].id): 105,
+    }
+    assert c_team.total_score == 441
+    assert c_team.rounds_competed == 1
+    assert b_team.position < c_team.position
+    for fixture in (fixtures[0], fixtures[1], fixtures[3]):
+        round_results = repository.list_team_round_results_for_fixture(
+            test_db, fixture.id, "Men"
+        )
+        penalty = next(
+            row for row in round_results if row.team_name == c_team.team_name
+        )
+        assert penalty.score == 105
+        assert penalty.scoring_members == ["Penalty (15)"] * 7
 
 
 def test_individual_totals_use_rounds_held_and_rank_incomplete_last(test_db):

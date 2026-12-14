@@ -121,7 +121,7 @@ def _score_season(
         )
     scorers.run()
     fixture_for_round = {rn: fid for fid, rn in round_for_fixture.items()}
-    _complete_missing_a_team_results(scorers, fixture_for_round)
+    _complete_missing_team_results(scorers, fixture_for_round)
     return scorers, fixture_for_round, fingerprint
 
 
@@ -178,10 +178,10 @@ def recalculate_standings(
     )
 
 
-def _complete_missing_a_team_results(
+def _complete_missing_team_results(
     scorers: _Scorers, fixture_for_round: dict[str, int]
 ) -> None:
-    """Include absent A teams in each scored round's team results."""
+    """Include absent teams in each scored round's team results."""
     results = scorers.team_round_results
     existing = {(row.fixture_id, row.category, row.team_name) for row in results}
     for category, scores in scorers.team_scores.all_scores().items():
@@ -190,8 +190,6 @@ def _complete_missing_a_team_results(
             continue
         for score in scores:
             club, label = _split_team_name(score.name)
-            if label != "A":
-                continue
             for round_number, total in scorers.team_penalties.get(category, {}).items():
                 fixture_id = fixture_for_round[round_number]
                 if (fixture_id, category, score.name) in existing:
@@ -454,11 +452,7 @@ def _team_rows(
             (
                 score,
                 {
-                    **(
-                        penalties.get(category, {})
-                        if _split_team_name(score.name)[1] == "A"
-                        else {}
-                    ),
+                    **penalties.get(category, {}),
                     **score.round_scores,
                 },
             )
