@@ -248,6 +248,8 @@ _APPROVED_DUPLICATES = {
     ("2026-2027", "U16B", "White Horse Harriers A", False),
     ("2026-2027", "Men", "Kidlington RC A", False),
     ("2026-2027", "Women", "Kidlington RC A", False),
+    ("2026-2027", "Men", "Alchester Running Club A", False),
+    ("2026-2027", "Women", "Alchester Running Club A", False),
 }
 
 
