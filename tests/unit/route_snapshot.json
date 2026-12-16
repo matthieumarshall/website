@@ -85,6 +85,110 @@
   ],
   [
     "GET",
+    "/api/docs"
+  ],
+  [
+    "GET",
+    "/api/docs/{asset}"
+  ],
+  [
+    "GET",
+    "/api/staff-reference"
+  ],
+  [
+    "GET",
+    "/api/staff-reference/openapi.json"
+  ],
+  [
+    "GET",
+    "/api/tokens"
+  ],
+  [
+    "GET",
+    "/api/v1/fixtures/{fixture_id}"
+  ],
+  [
+    "GET",
+    "/api/v1/fixtures/{fixture_id}/races"
+  ],
+  [
+    "GET",
+    "/api/v1/fixtures/{fixture_id}/team-results"
+  ],
+  [
+    "GET",
+    "/api/v1/openapi.json"
+  ],
+  [
+    "GET",
+    "/api/v1/races/{race_id}"
+  ],
+  [
+    "GET",
+    "/api/v1/races/{race_id}/results"
+  ],
+  [
+    "GET",
+    "/api/v1/seasons"
+  ],
+  [
+    "GET",
+    "/api/v1/seasons/{season_id}/fixtures"
+  ],
+  [
+    "GET",
+    "/api/v1/seasons/{season_id}/standings"
+  ],
+  [
+    "GET",
+    "/api/v1/seasons/{season_id}/standings/{kind}/{category}"
+  ],
+  [
+    "GET",
+    "/api/v1/staff/administration/documents/{document_id}"
+  ],
+  [
+    "GET",
+    "/api/v1/staff/administration/guides"
+  ],
+  [
+    "GET",
+    "/api/v1/staff/administration/guides/{slug}"
+  ],
+  [
+    "GET",
+    "/api/v1/staff/administration/sections"
+  ],
+  [
+    "GET",
+    "/api/v1/staff/administration/sections/{section_id}"
+  ],
+  [
+    "GET",
+    "/api/v1/staff/administration/sections/{section_id}/documents"
+  ],
+  [
+    "GET",
+    "/api/v1/staff/fixtures/{fixture_id}"
+  ],
+  [
+    "GET",
+    "/api/v1/staff/links"
+  ],
+  [
+    "GET",
+    "/api/v1/staff/links/{link_id}"
+  ],
+  [
+    "GET",
+    "/api/v1/staff/races/{race_id}"
+  ],
+  [
+    "GET",
+    "/api/v1/staff/rules-and-constitution"
+  ],
+  [
+    "GET",
     "/clubs"
   ],
   [
@@ -312,6 +416,38 @@
     "/winners/tables-panel"
   ],
   [
+    "PATCH",
+    "/api/v1/staff/administration/documents/{document_id}"
+  ],
+  [
+    "PATCH",
+    "/api/v1/staff/administration/documents/{document_id}/file"
+  ],
+  [
+    "PATCH",
+    "/api/v1/staff/administration/guides/{slug}"
+  ],
+  [
+    "PATCH",
+    "/api/v1/staff/administration/sections/{section_id}"
+  ],
+  [
+    "PATCH",
+    "/api/v1/staff/fixtures/{fixture_id}"
+  ],
+  [
+    "PATCH",
+    "/api/v1/staff/links/{link_id}"
+  ],
+  [
+    "PATCH",
+    "/api/v1/staff/races/{race_id}"
+  ],
+  [
+    "PATCH",
+    "/api/v1/staff/rules-and-constitution"
+  ],
+  [
     "POST",
     "/about/edit"
   ],
@@ -401,7 +537,35 @@
   ],
   [
     "POST",
+    "/api/tokens"
+  ],
+  [
+    "POST",
+    "/api/tokens/{token_id}/revoke"
+  ],
+  [
+    "POST",
     "/api/upload/image"
+  ],
+  [
+    "POST",
+    "/api/v1/staff/administration/sections"
+  ],
+  [
+    "POST",
+    "/api/v1/staff/administration/sections/{section_id}/documents"
+  ],
+  [
+    "POST",
+    "/api/v1/staff/fixtures/{fixture_id}/races"
+  ],
+  [
+    "POST",
+    "/api/v1/staff/links"
+  ],
+  [
+    "POST",
+    "/api/v1/staff/seasons/{season_id}/fixtures"
   ],
   [
     "POST",

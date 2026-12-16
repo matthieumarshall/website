@@ -21,6 +21,9 @@
           <a href="/account" class="badge rounded-pill text-decoration-none text-bg-secondary">
             Your account
           </a>
+          {% if current_user.is_staff and request.app.state.settings.staff_api_enabled %}
+            <a href="/api/tokens" class="badge rounded-pill text-decoration-none text-bg-secondary">API tokens</a>
+          {% endif %}
           <form action="/logout" method="post" class="d-inline m-0">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button type="submit" class="btn btn-outline-light btn-sm">Log out</button>
@@ -158,6 +161,9 @@
     <a href="/about" class="text-muted me-3">About</a>
     <a href="/privacy-policy" class="text-muted me-3">Privacy Policy</a>
     <a href="/status" class="text-muted">Website status</a>
+    {% if request.app.state.settings.public_api_enabled %}
+      <a href="/api/docs" class="text-muted ms-3">API documentation</a>
+    {% endif %}
   </footer>
 
   <script src="/static/bootstrap.bundle.min.js"></script>

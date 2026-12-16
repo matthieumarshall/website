@@ -2,7 +2,7 @@
 
 import datetime as dt
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 from pydantic import BaseModel, ConfigDict
@@ -388,7 +388,13 @@ class FixtureService:
             mapping[source_race.id] = race.id
         return mapping
 
-    def create_fixture(self, season_id: int, form: FixtureForm) -> Fixture:
+    def create_fixture(
+        self,
+        season_id: int,
+        form: FixtureForm,
+        *,
+        on_created: Callable[[Fixture], None] | None = None,
+    ) -> Fixture:
         """Create a fixture, using supplied coordinates or geocoding its address.
 
         Raises:
@@ -439,9 +445,18 @@ class FixtureService:
                         for e in fixture.timetable
                     ],
                 )
-            return self.get_fixture(created.id)
+            result = self.get_fixture(created.id)
+            if on_created is not None:
+                on_created(result)
+            return result
 
-    def update_fixture(self, fixture_id: int, form: FixtureForm) -> Fixture:
+    def update_fixture(
+        self,
+        fixture_id: int,
+        form: FixtureForm,
+        *,
+        geocode_missing: bool = True,
+    ) -> Fixture:
         """Update a fixture, using supplied coordinates or geocoding its address.
 
         Raises:
@@ -451,7 +466,11 @@ class FixtureService:
         """
         fixture = _validated_fixture(form)
         what3words = _what3words(fixture)
-        latitude, longitude = self._coordinates(fixture)
+        latitude, longitude = (
+            self._coordinates(fixture)
+            if geocode_missing
+            else (fixture.latitude, fixture.longitude)
+        )
         if (
             form.copy_maps or form.copy_races
         ) and form.copy_from_fixture_id is not None:

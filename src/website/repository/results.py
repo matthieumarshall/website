@@ -64,6 +64,18 @@ def create_race(
     return require(race, "race")
 
 
+def update_race(db: Connection, race_id: int, name: str, display_order: int) -> Race:
+    """Edit race metadata while preserving its result and schedule references."""
+    row = fetch_one(
+        db,
+        Race,
+        "UPDATE races SET name = ?, display_order = ? WHERE id = ? "
+        "RETURNING id, fixture_id, name, display_order, created_at",
+        [name, display_order, race_id],
+    )
+    return require(row, "race")
+
+
 def get_race_by_name(db: Connection, fixture_id: int, name: str) -> Race | None:
     """Return the race for *fixture_id* matching *name* (case-insensitive), or None."""
     return fetch_one(
@@ -224,7 +236,7 @@ def list_results_for_race(db: Connection, race_id: int) -> list[Result]:
     return fetch_all(
         db,
         Result,
-        f"{_RESULT_SELECT} WHERE race_id = ? ORDER BY position ASC",
+        f"{_RESULT_SELECT} WHERE race_id = ? ORDER BY position ASC, id ASC",
         [race_id],
     )
 

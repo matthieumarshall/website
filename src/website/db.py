@@ -1,6 +1,8 @@
 """DuckDB connection management and SQL migrations (framework-independent)."""
 
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 import duckdb
@@ -16,6 +18,19 @@ _DATA_MIGRATIONS = {
     "0035_standardise_result_names.sql": m0035.apply,
     "0036_alchester_rc_alias.sql": m0036.apply,
 }
+
+
+@contextmanager
+def transaction(db: Connection) -> Iterator[None]:
+    """Commit a set of writes together and roll back on failure."""
+    db.begin()
+    try:
+        yield
+        db.commit()
+    except BaseException:
+        with suppress(duckdb.TransactionException):
+            db.rollback()
+        raise
 
 
 def get_db_path() -> str:
