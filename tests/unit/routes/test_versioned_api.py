@@ -2,13 +2,16 @@
 
 import re
 import subprocess
+from collections.abc import AsyncIterator, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
 from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile
 
 import duckdb
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx import Response
 
@@ -26,7 +29,9 @@ STAFF = "/api/v1/staff"
 
 
 @pytest.fixture
-def api_client(test_db: duckdb.DuckDBPyConnection, tmp_path: Path) -> TestClient:
+def api_client(
+    test_db: duckdb.DuckDBPyConnection, tmp_path: Path
+) -> Iterator[TestClient]:
     """Enable both surfaces on an isolated database while keeping limits active."""
     app = create_app(
         Settings(
@@ -39,8 +44,16 @@ def api_client(test_db: duckdb.DuckDBPyConnection, tmp_path: Path) -> TestClient
             fixture_docs_dir=tmp_path / "fixture-docs",
         )
     )
-    app.state.db = test_db
-    return TestClient(app, follow_redirects=False)
+
+    @asynccontextmanager
+    async def test_lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.db = test_db
+        yield
+
+    app.router.lifespan_context = test_lifespan
+    # Concurrent requests must use the same event loop, as in the deployed worker.
+    with TestClient(app, follow_redirects=False) as client:
+        yield client
 
 
 @pytest.fixture
