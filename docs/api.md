@@ -14,6 +14,8 @@ Staff issue a token using their website password and select competition, content
 
 Send tokens in the HTTPS Authorization header. For creates, send a client-generated `Idempotency-Key`. Reuse the same key and payload when retrying a particular request within 24 hours. Create responses give the new resource ID and a Location header. PATCH requests change the provided fields. Documents use multipart form data for upload and replacement. Existing guides and Rules & Constitution accept HTML and use the same sanitisation as the website editor.
 
+For fixture creates, supply both latitude and longitude if coordinates are available. When both are omitted the API saves them as `null`. Fixture API requests do not geocode the address.
+
 ## Document scanner
 
 Set `API_DOCUMENT_SCANNER` to the absolute path of a trusted executable that receives the path to one temporary file. Return 0 for clean, 1 for detected threats, and another status for errors. Use a scanner with current signatures. Ensure its configured size and archive limits cover the API policy, including 20 MiB files, archive contents up to 100 MiB and 2,000 entries. Configure the scanner to signal scans skipped for limits, encrypted content or malformed archives as errors or detections. The API times out the scanner after 30 seconds and rejects uploads when scanning is unavailable. Reads and metadata edits remain available.

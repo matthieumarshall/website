@@ -17,6 +17,7 @@ from website.config import Settings
 from website.errors import InvalidRequestError, ServiceUnavailableError
 from website.main import create_app
 from website.models import UserRole
+from website.models.fixtures import TimetableEntry
 from website.services.api_tokens import issue_token
 from website.services.api_uploads import scan_upload
 from website.services.uploads import DOCUMENT_POLICY, FileStore, UploadedFile
@@ -227,6 +228,69 @@ def test_retry_fixture_and_race_writes(
     assert api_client.get(f"{public}/fixtures/{fixture_id}/races").json()["items"] == [
         updated.json()
     ]
+
+
+def test_staff_fixture_creation_leaves_unsupplied_coordinates_blank(
+    api_client: TestClient,
+    sample_season: int,
+    staff_headers: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def unexpected_geocoding(*_args: object) -> None:
+        pytest.fail("Fixture API must not geocode the address")
+
+    monkeypatch.setattr(
+        "website.web.deps.NominatimGeocoder.geocode", unexpected_geocoding
+    )
+    created = api_client.post(
+        f"{STAFF}/seasons/{sample_season}/fixtures",
+        json={
+            "title": "Round without coordinates",
+            "date": "2026-12-20",
+            "location_name": "Park",
+            "address": "Example Street, Oxford",
+        },
+        headers={**staff_headers, "Idempotency-Key": "round-without-coordinates"},
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["latitude"] is None
+    assert created.json()["longitude"] is None
+
+
+@pytest.mark.parametrize("reference", ["result", "timetable"])
+def test_staff_race_update_preserves_references(
+    api_client: TestClient,
+    sample_season: int,
+    staff_headers: dict[str, str],
+    test_db: duckdb.DuckDBPyConnection,
+    reference: str,
+) -> None:
+    fixture = _create_fixture(api_client, sample_season, staff_headers).json()
+    race = repository.create_race(test_db, fixture["id"], "U14 Boys")
+    if reference == "result":
+        test_db.execute(
+            "INSERT INTO results (race_id, position, athlete_name, time, category, gender) "
+            "VALUES (?, 1, 'Sample Athlete', '12:00', 'U14B', 'male')",
+            [race.id],
+        )
+    else:
+        repository.replace_timetable_items(
+            test_db,
+            fixture["id"],
+            [TimetableEntry(race_id=race.id, time="10:00", event="U14 Boys")],
+        )
+
+    updated = api_client.patch(
+        f"{STAFF}/races/{race.id}", json={"display_order": 2}, headers=staff_headers
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["id"] == race.id
+    assert updated.json()["display_order"] == 2
+    if reference == "result":
+        assert repository.list_results_for_race(test_db, race.id)[0].position == 1
+    else:
+        refreshed = repository.get_fixture_by_id(test_db, fixture["id"])
+        assert refreshed is not None and refreshed.timetable[0].race_id == race.id
 
 
 def test_document_scanner_handles_clean_and_rejected_archives(

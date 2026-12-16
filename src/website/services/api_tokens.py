@@ -54,7 +54,9 @@ def issue_token(
 ) -> str:
     """Verify the current password and issue a scoped credential."""
     if not verify_password(password, user.hashed_password):
-        _logger.warning("api_token_issue account_id=%s outcome=denied", user.id)
+        _logger.warning(
+            "integration_access_issued account_id=%s outcome=denied", user.id
+        )
         raise ForbiddenError("Incorrect password")
     if not label.strip() or not scopes or not set(scopes).issubset(SCOPES):
         raise InvalidRequestError(
@@ -70,7 +72,9 @@ def issue_token(
         days,
     )
     _logger.info(
-        "api_token_issue account_id=%s token_id=%s outcome=success", user.id, token_id
+        "integration_access_issued account_id=%s record_id=%s outcome=success",
+        user.id,
+        token_id,
     )
     return secret
 
@@ -80,7 +84,7 @@ def revoke_token(db: Connection, user: User, token_id: int) -> bool:
     owner_id = None if user.role == "admin" else user.id
     revoked = api.revoke_token(db, token_id, owner_id)
     _logger.info(
-        "api_token_revoke account_id=%s token_id=%s outcome=%s",
+        "integration_access_revoked account_id=%s record_id=%s outcome=%s",
         user.id,
         token_id,
         revoked,

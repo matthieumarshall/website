@@ -305,8 +305,10 @@ class FixtureService:
             )
         return season
 
-    def _coordinates(self, fixture: FixtureCreate) -> tuple[float | None, float | None]:
-        if fixture.latitude is not None and fixture.longitude is not None:
+    def _coordinates(
+        self, fixture: FixtureCreate, *, geocode_missing: bool
+    ) -> tuple[float | None, float | None]:
+        if not geocode_missing or fixture.latitude is not None:
             return (fixture.latitude, fixture.longitude)
         coords = self._geocoder.geocode(fixture.address)
         return (coords[0], coords[1]) if coords else (None, None)
@@ -393,6 +395,7 @@ class FixtureService:
         season_id: int,
         form: FixtureForm,
         *,
+        geocode_missing: bool = True,
         on_created: Callable[[Fixture], None] | None = None,
     ) -> Fixture:
         """Create a fixture, using supplied coordinates or geocoding its address.
@@ -404,7 +407,9 @@ class FixtureService:
         """
         fixture = _validated_fixture(form)
         what3words = _what3words(fixture)
-        latitude, longitude = self._coordinates(fixture)
+        latitude, longitude = self._coordinates(
+            fixture, geocode_missing=geocode_missing
+        )
         if (
             form.copy_maps or form.copy_races
         ) and form.copy_from_fixture_id is not None:
@@ -466,10 +471,8 @@ class FixtureService:
         """
         fixture = _validated_fixture(form)
         what3words = _what3words(fixture)
-        latitude, longitude = (
-            self._coordinates(fixture)
-            if geocode_missing
-            else (fixture.latitude, fixture.longitude)
+        latitude, longitude = self._coordinates(
+            fixture, geocode_missing=geocode_missing
         )
         if (
             form.copy_maps or form.copy_races

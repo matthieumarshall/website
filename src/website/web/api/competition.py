@@ -172,12 +172,13 @@ def create_fixture(
     create: Create,
     response: Response,
 ) -> FixtureOut | JSONResponse:
-    """Create a fixture in an existing season."""
+    """Create a fixture with optional coordinates supplied by the caller."""
 
     def apply(remember: Callable[[FixtureOut], None]) -> FixtureOut:
         result = service.create_fixture(
             season_id,
             data.as_form(),
+            geocode_missing=False,
             on_created=lambda fixture: remember(FixtureOut.model_validate(fixture)),
         )
         return FixtureOut.model_validate(result)

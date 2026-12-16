@@ -66,14 +66,12 @@ def create_race(
 
 def update_race(db: Connection, race_id: int, name: str, display_order: int) -> Race:
     """Edit race metadata while preserving its result and schedule references."""
-    row = fetch_one(
-        db,
-        Race,
-        "UPDATE races SET name = ?, display_order = ? WHERE id = ? "
-        "RETURNING id, fixture_id, name, display_order, created_at",
+    # DuckDB rejects UPDATE ... RETURNING on races referenced by results or schedules.
+    db.execute(
+        "UPDATE races SET name = ?, display_order = ? WHERE id = ?",
         [name, display_order, race_id],
     )
-    return require(row, "race")
+    return require(get_race_by_id(db, race_id), "race")
 
 
 def get_race_by_name(db: Connection, fixture_id: int, name: str) -> Race | None:

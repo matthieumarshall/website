@@ -219,7 +219,7 @@ class ApiMiddleware:
                             if key.endswith("_id") and str(value).isdecimal()
                         }
                         _logger.info(
-                            "api_write account_id=%s token_id=%s method=%s "
+                            "api_write account_id=%s record_id=%s method=%s "
                             "route=%s ids=%s status=%s",
                             identity.user.id,
                             identity.token_id,
