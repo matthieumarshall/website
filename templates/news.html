@@ -10,6 +10,43 @@
   {% endif %}
 </div>
 
+{% if home_summary %}
+<section class="row g-3 mb-4" aria-label="League highlights">
+  <div class="col-md-6">
+    <div class="card h-100 home-highlight">
+      <div class="card-body d-flex flex-column">
+        <h2 class="home-highlight-label">Latest results</h2>
+        {% set fixture = home_summary.latest_results %}
+        {% if fixture %}
+          <p class="h5 mb-1">{{ fixture.title }}</p>
+          <p class="text-muted small mb-2"><time datetime="{{ fixture.date.isoformat() }}">{{ fixture.date.strftime('%A %d %B %Y') }}</time> &middot; {{ fixture.location_name }}</p>
+          <a class="fw-semibold mt-auto" href="/results?season_id={{ fixture.season_id }}&amp;fixture_id={{ fixture.id }}">View results &rarr;</a>
+        {% else %}
+          <p class="text-muted">No results available yet.</p>
+          <a class="fw-semibold mt-auto" href="/results">Browse results &rarr;</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card h-100 home-highlight">
+      <div class="card-body d-flex flex-column">
+        <h2 class="home-highlight-label">Next fixture</h2>
+        {% set fixture = home_summary.next_fixture %}
+        {% if fixture %}
+          <p class="h5 mb-1">{{ fixture.title }}</p>
+          <p class="text-muted small mb-2"><time datetime="{{ fixture.date.isoformat() }}">{{ fixture.date.strftime('%A %d %B %Y') }}</time> &middot; {{ fixture.location_name }}</p>
+          <a class="fw-semibold mt-auto" href="/fixtures?season_id={{ fixture.season_id }}&amp;fixture_id={{ fixture.id }}">Fixture details &rarr;</a>
+        {% else %}
+          <p class="text-muted">No upcoming fixture scheduled.</p>
+          <a class="fw-semibold mt-auto" href="/fixtures">Browse fixtures &rarr;</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
 {% if paginated.posts %}
   {% for post in paginated.posts %}
   <article class="card mb-4">

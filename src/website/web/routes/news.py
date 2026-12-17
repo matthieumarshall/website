@@ -10,6 +10,7 @@ from website.models.forms import PostForm
 from website.web.csrf import CsrfProtected
 from website.web.deps import (
     CurrentUserDep,
+    HomeSummaryDep,
     PostDeleter,
     PostEditor,
     Posts,
@@ -27,11 +28,21 @@ _FORM = "post_form.html"
 
 @router.get("/news", response_class=HTMLResponse)
 def news(
-    request: Request, posts: Posts, ui: RendererDep, page: int = 1
+    request: Request,
+    posts: Posts,
+    ui: RendererDep,
+    summary: HomeSummaryDep,
+    page: int = 1,
 ) -> HTMLResponse:
     """Show a page of news posts."""
+    paginated = posts.page(page)
     return ui.page(
-        request, "news.html", _PAGE, paginated=posts.page(page), base_url="/news"
+        request,
+        "news.html",
+        _PAGE,
+        paginated=paginated,
+        base_url="/news",
+        home_summary=summary.summary() if paginated.page == 1 else None,
     )
 
 

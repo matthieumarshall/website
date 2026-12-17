@@ -23,7 +23,7 @@ from website.models import ClubManager, CurrentUser
 from website.services.accounts import AccountService
 from website.services.administration import AdministrationService
 from website.services.clubs import ClubService
-from website.services.content import PageService, PostService
+from website.services.content import HomeSummaryService, PageService, PostService
 from website.services.divisions import DivisionService
 from website.services.entries import EntryService
 from website.services.entry_admin import EntryAdminService
@@ -199,6 +199,11 @@ def get_post_service(db: DbDep) -> PostService:
     return PostService(db)
 
 
+def get_home_summary_service(db: DbDep) -> HomeSummaryService:
+    """Provide the home page fixture summary."""
+    return HomeSummaryService(db)
+
+
 def get_results_service(db: DbDep) -> ResultsService:
     """Provide a :class:`ResultsService`."""
     return ResultsService(db)
@@ -232,6 +237,7 @@ FixtureDocuments = Annotated[
 Links = Annotated[LinkService, Depends(get_link_service)]
 Pages = Annotated[PageService, Depends(get_page_service)]
 Posts = Annotated[PostService, Depends(get_post_service)]
+HomeSummaryDep = Annotated[HomeSummaryService, Depends(get_home_summary_service)]
 Results = Annotated[ResultsService, Depends(get_results_service)]
 ResultsImport = Annotated[ResultsImportService, Depends(get_results_import_service)]
 Standings = Annotated[StandingsService, Depends(get_standings_service)]
