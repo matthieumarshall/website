@@ -124,6 +124,27 @@ def list_fixtures_for_season(db: Connection, season_id: int) -> list[Fixture]:
     ]
 
 
+def home_summary_fixtures(
+    db: Connection, today: dt.date
+) -> tuple[Fixture | None, Fixture | None]:
+    """Find the latest fixture with results and the next scheduled fixture."""
+    latest = fetch_one(
+        db,
+        Fixture,
+        f"{_FIXTURE_SELECT} f WHERE f.date <= ? AND EXISTS ("  # nosec B608
+        "SELECT 1 FROM races rc JOIN results r ON r.race_id = rc.id "
+        "WHERE rc.fixture_id = f.id) ORDER BY f.date DESC, f.id DESC LIMIT 1",
+        [today],
+    )
+    upcoming = fetch_one(
+        db,
+        Fixture,
+        f"{_FIXTURE_SELECT} WHERE date >= ? ORDER BY date ASC, id ASC LIMIT 1",
+        [today],
+    )
+    return latest, upcoming
+
+
 def list_fixture_dates(db: Connection, season_id: int) -> list[dt.date]:
     """Return the dates of every fixture in a season."""
     rows = db.execute(

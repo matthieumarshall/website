@@ -1,16 +1,43 @@
 """Editable rich-text pages: rules, administration guides and news posts."""
 
 import logging
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+from pydantic import BaseModel, ConfigDict
 
 from website import repository
 from website.content import ADMIN_GUIDES, RULES_PAGE_SLUG, AdminGuide
 from website.db import Connection
-from website.models import PaginatedPosts, Post, PostCreate
+from website.models import Fixture, PaginatedPosts, Post, PostCreate
 from website.models.forms import PostForm
 from website.richtext import sanitise_html
 from website.services._common import found
 
 _logger = logging.getLogger(__name__)
+
+
+class HomeSummary(BaseModel):
+    """Fixtures highlighted above the news feed."""
+
+    model_config = ConfigDict(frozen=True)
+
+    latest_results: Fixture | None
+    next_fixture: Fixture | None
+
+
+class HomeSummaryService:
+    """Read the fixtures most relevant to visitors today."""
+
+    def __init__(self, db: Connection) -> None:
+        self._db = db
+
+    def summary(self, today: date | None = None) -> HomeSummary:
+        """Select events relative to the current UK calendar date."""
+        if today is None:
+            today = datetime.now(ZoneInfo("Europe/London")).date()
+        latest, upcoming = repository.home_summary_fixtures(self._db, today)
+        return HomeSummary(latest_results=latest, next_fixture=upcoming)
 
 
 class PageService:
