@@ -7,6 +7,8 @@ parameter: ``administration`` (``/administration/manage``) must come before
 
 from fastapi import APIRouter
 
+from website.web.api import competition, content, docs, documents
+from website.web.api import public as public_api
 from website.web.routes import (
     administration,
     auth,
@@ -33,6 +35,11 @@ from website.web.routes.admin import links as admin_links
 from website.web.routes.admin import public_content as admin_public_content
 
 ROUTERS: tuple[APIRouter, ...] = (
+    public_api.router,
+    competition.router,
+    content.router,
+    documents.router,
+    docs.router,
     public.router,
     health.router,
     auth.router,

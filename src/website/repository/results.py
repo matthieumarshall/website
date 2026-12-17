@@ -64,6 +64,16 @@ def create_race(
     return require(race, "race")
 
 
+def update_race(db: Connection, race_id: int, name: str, display_order: int) -> Race:
+    """Edit race metadata while preserving its result and schedule references."""
+    # DuckDB rejects UPDATE ... RETURNING on races referenced by results or schedules.
+    db.execute(
+        "UPDATE races SET name = ?, display_order = ? WHERE id = ?",
+        [name, display_order, race_id],
+    )
+    return require(get_race_by_id(db, race_id), "race")
+
+
 def get_race_by_name(db: Connection, fixture_id: int, name: str) -> Race | None:
     """Return the race for *fixture_id* matching *name* (case-insensitive), or None."""
     return fetch_one(
@@ -224,7 +234,7 @@ def list_results_for_race(db: Connection, race_id: int) -> list[Result]:
     return fetch_all(
         db,
         Result,
-        f"{_RESULT_SELECT} WHERE race_id = ? ORDER BY position ASC",
+        f"{_RESULT_SELECT} WHERE race_id = ? ORDER BY position ASC, id ASC",
         [race_id],
     )
 

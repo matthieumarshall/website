@@ -31,6 +31,9 @@ class Settings(BaseModel):
     fixture_docs_dir: Path = Path("data/fixture-docs")
     results_pdf_root: Path = _PROJECT_ROOT / "data" / "uploads"
     stripe_publishable_key: str = ""
+    public_api_enabled: bool = False
+    staff_api_enabled: bool = False
+    api_document_scanner: Path | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -41,6 +44,7 @@ class Settings(BaseModel):
         """
         is_production = _env_flag("PRODUCTION")
         secret_key = os.environ.get("SECRET_KEY", "")
+        scanner = os.environ.get("API_DOCUMENT_SCANNER", "")
         if is_production and not secret_key:
             raise RuntimeError(
                 "SECRET_KEY environment variable must be set in production"
@@ -51,6 +55,9 @@ class Settings(BaseModel):
             secret_key=secret_key or _DEV_SECRET_KEY,
             database_path=os.environ.get("DATABASE_URL", "data/app.duckdb"),
             stripe_publishable_key=os.environ.get("STRIPE_PUBLISHABLE_KEY", ""),
+            public_api_enabled=_env_flag("PUBLIC_API_ENABLED"),
+            staff_api_enabled=_env_flag("STAFF_API_ENABLED"),
+            api_document_scanner=Path(scanner) if scanner else None,
         )
 
     def data_directories(self) -> tuple[Path, ...]:

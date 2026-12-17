@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}API tokens — Oxfordshire Cross Country League{% endblock %}
+{% block content %}
+<section class="container py-4">
+  <h1>API tokens</h1>
+  <p><a href="/api/staff-reference">Staff API reference and examples</a></p>
+  {% if error %}<p class="alert alert-danger" role="alert">{{ error }}</p>{% endif %}
+  {% if issued %}
+    <div class="alert alert-success" role="status">
+      <p>Copy this token to your integration's secret store. This page shows it once.</p>
+      <code class="user-select-all">{{ issued }}</code>
+    </div>
+  {% endif %}
+  <h2>Create a token</h2>
+  <form method="post" action="/api/tokens" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="mb-3"><label for="token-label" class="form-label">Integration name</label>
+    <input id="token-label" class="form-control" name="label" maxlength="80" required></div>
+    <fieldset class="mb-3"><legend class="h5">Permissions</legend>
+      {% for scope in scopes %}
+      <div class="form-check">
+        <input type="checkbox" class="form-check-input" id="scope-{{ scope }}" name="scopes" value="{{ scope }}">
+        <label class="form-check-label" for="scope-{{ scope }}">{{ scope | capitalize }}</label>
+      </div>
+      {% endfor %}
+    </fieldset>
+    <div class="mb-3"><label for="token-days" class="form-label">Expires in days</label>
+    <input type="number" id="token-days" class="form-control" name="days" value="30" min="1" max="90" required></div>
+    <div class="mb-3"><label for="token-password" class="form-label">Current password</label>
+    <input type="password" id="token-password" class="form-control" name="password" autocomplete="current-password" required></div>
+    <button type="submit" class="btn btn-primary">Create token</button>
+  </form>
+  <h2 class="mt-4">Active tokens</h2>
+  {% if tokens %}
+  <ul class="list-group">
+    {% for token in tokens %}
+    <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center">
+      <span>{{ token.label }} · #{{ token.id }}{% if token.user_id != current_user.id %} · Account {{ token.user_id }}{% endif %} · {{ token.scopes | join(", ") }} · expires {{ token.expires_at.strftime("%d %b %Y %H:%M UTC") }}</span>
+      <form method="post" action="/api/tokens/{{ token.id }}/revoke">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-outline-danger" aria-label="Revoke {{ token.label }}">Revoke</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p>You have no active API tokens.</p>{% endif %}
+</section>
+{% endblock %}

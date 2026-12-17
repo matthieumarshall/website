@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Staff API reference — Oxfordshire Cross Country League{% endblock %}
+{% block content %}
+<section class="container py-4">
+  <h1>Staff API reference</h1>
+  <p><a href="/api/staff-reference/openapi.json">Download OpenAPI contract</a> · <a href="/api/tokens">Manage API tokens</a></p>
+  <p>Store the token in your script's secret store and send it in the HTTPS Authorization header. Choose the permissions that the integration needs.</p>
+  <p>For each create, generate a unique idempotency key and reuse it for retries of the same request for up to 24 hours. Pass only the fields to change when editing an existing resource. Wait for the number of seconds in <code>Retry-After</code> after a <code>429</code> response.</p>
+  <h2>Create a race</h2>
+  <pre class="overflow-auto"><code>curl --fail-with-body -X POST "$OXL_URL/api/v1/staff/fixtures/42/races" \
+  -H "Authorization: Bearer $OXL_API_TOKEN" \
+  -H "Idempotency-Key: $REQUEST_ID" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"U14 Girls","display_order":1}'</code></pre>
+  <h2>Update its display order</h2>
+  <p>Use the race ID returned by the create request.</p>
+  <pre class="overflow-auto"><code>curl --fail-with-body -X PATCH "$OXL_URL/api/v1/staff/races/$RACE_ID" \
+  -H "Authorization: Bearer $OXL_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"display_order":2}'</code></pre>
+</section>
+{% endblock %}

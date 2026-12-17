@@ -133,20 +133,60 @@ def create_administration_document(
     uploaded_by_id: int | None = None,
 ) -> AdministrationDocument:
     """Record an uploaded document and return it."""
-    db.execute(
+    inserted = db.execute(
         "INSERT INTO administration_documents"
         " (section_id, display_name, filename, file_type, sort_order, uploaded_by_id)"
-        " VALUES (?, ?, ?, ?, ?, ?)",
+        " VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
         [section_id, display_name, filename, file_type, sort_order, uploaded_by_id],
+    ).fetchone()
+    if inserted is None:
+        raise RuntimeError("Could not create administration document")
+    return require(
+        get_administration_document(db, int(inserted[0])), "administration document"
     )
+
+
+def get_administration_document(
+    db: Connection, doc_id: int
+) -> AdministrationDocument | None:
+    """Find a document by its stable identifier."""
     row = fetch_one(
         db,
         _DocumentRow,
-        f"{_DOCUMENT_SELECT} WHERE d.section_id = ?"
-        " ORDER BY d.uploaded_at DESC LIMIT 1",
-        [section_id],
+        f"{_DOCUMENT_SELECT} WHERE d.id = ?",
+        [doc_id],
     )
-    return require(row, "administration document").to_document()
+    return row.to_document() if row else None
+
+
+def update_administration_section(
+    db: Connection, section_id: int, title: str, description: str
+) -> AdministrationSection:
+    """Edit the text of a section, preserving its slug and documents."""
+    db.execute(
+        "UPDATE administration_sections SET title = ?, description = ? WHERE id = ?",
+        [title, description, section_id],
+    )
+    return require(get_administration_section(db, section_id), "administration section")
+
+
+def update_administration_document(
+    db: Connection,
+    document: AdministrationDocument,
+    filename: str,
+    file_type: str,
+    actor_id: int,
+) -> AdministrationDocument:
+    """Update an existing document while preserving its stable identifier."""
+    db.execute(
+        "UPDATE administration_documents SET display_name = ?, filename = ?, "
+        "file_type = ?, "
+        "uploaded_by_id = ? WHERE id = ?",
+        [document.display_name, filename, file_type, actor_id, document.id],
+    )
+    return require(
+        get_administration_document(db, document.id), "administration document"
+    )
 
 
 def delete_administration_document(

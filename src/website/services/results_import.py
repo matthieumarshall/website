@@ -14,6 +14,7 @@ from website import repository
 from website.db import Connection
 from website.errors import ConflictError, NotFoundError, ValidationError
 from website.models import ParsedResult, Race, Result
+from website.repository import results as race_repository
 from website.services.name_normalisation import clean_athlete_name
 from website.services.result_identity import ResultIdentity
 from website.services.standings_calculator import recalculate_standings
@@ -184,7 +185,7 @@ class ResultsImportService:
         """Bind service to a database connection."""
         self._db = db
 
-    def create_race(self, fixture_id: int, name: str) -> Race:
+    def create_race(self, fixture_id: int, name: str, display_order: int = 0) -> Race:
         """Create a named race before importing its results."""
         if repository.get_fixture_by_id(self._db, fixture_id) is None:
             raise NotFoundError(f"Fixture {fixture_id} not found")
@@ -195,7 +196,35 @@ class ResultsImportService:
             raise ConflictError(
                 "A race with this name already exists for this fixture."
             )
-        return repository.create_race(self._db, fixture_id, name)
+        return repository.create_race(self._db, fixture_id, name, display_order)
+
+    def update_race(
+        self, race_id: int, name: str | None, display_order: int | None
+    ) -> Race:
+        """Change a race name or order while preserving its identity."""
+        race = repository.get_race_by_id(self._db, race_id)
+        if race is None:
+            raise NotFoundError("Race not found")
+        name = race.name if name is None else name.strip()
+        if not name:
+            raise ValidationError("Enter a race name.")
+        duplicate = repository.get_race_by_name(self._db, race.fixture_id, name)
+        if duplicate is not None and duplicate.id != race.id:
+            raise ConflictError(
+                "A race with this name already exists for this fixture."
+            )
+        if team_race_name(name) != team_race_name(
+            race.name
+        ) and repository.list_results_for_race(self._db, race_id):
+            raise ConflictError(
+                "A race with results must keep its existing scoring group."
+            )
+        return race_repository.update_race(
+            self._db,
+            race_id,
+            name,
+            race.display_order if display_order is None else display_order,
+        )
 
     def ingest_csv(
         self, fixture_id: int, race_id: int, csv_content: str

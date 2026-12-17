@@ -17,6 +17,7 @@ from website.db import connect, run_migrations
 from website.services.health import HealthSampler
 from website.services.log_feed import install_log_capture
 from website.services.standardise_followup import complete_standardisation
+from website.web.api.middleware import ApiMiddleware
 from website.web.handlers import register_exception_handlers
 from website.web.middleware import SecurityHeadersMiddleware
 from website.web.rate_limit import limiter
@@ -80,7 +81,7 @@ def _mount_static_files(app: FastAPI, settings: Settings) -> None:
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the website application."""
     settings = settings or Settings.from_env()
-    app = FastAPI(lifespan=_lifespan(settings))
+    app = FastAPI(lifespan=_lifespan(settings), openapi_url=None)
     app.state.settings = settings
     app.state.log_buffer = install_log_capture()
     app.state.renderer = Renderer(
@@ -90,6 +91,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.limiter = limiter
 
     register_exception_handlers(app)
+    app.add_middleware(ApiMiddleware, settings=settings)
     app.add_middleware(
         SessionMiddleware,
         secret_key=settings.secret_key,

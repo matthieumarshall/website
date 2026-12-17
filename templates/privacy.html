@@ -42,6 +42,10 @@
       data, or any tracking or analytics data.
     </p>
 
+    {% if request.app.state.settings.public_api_enabled %}
+      <h2 class="h5 mt-4">Published race results and standings</h2>
+      <p>Our public API provides league fixtures, results and standings in a machine-readable format. It includes adult athlete names and clubs where the published category identifies adults. For junior and unclear age categories, it provides placings, times and scores without athlete names, clubs or bib numbers.</p>
+    {% endif %}
     <h2 class="h5 mt-4">Team entry data</h2>
     <p>
       When a club manager submits team entries, we store athlete data retrieved

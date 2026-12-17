@@ -5,11 +5,18 @@ import time
 from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.exception_handlers import http_exception_handler
+from fastapi.exception_handlers import (
+    http_exception_handler,
+    request_validation_exception_handler,
+)
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from slowapi.errors import RateLimitExceeded
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from website import errors
+from website.web.api.middleware import CREDENTIALS_PATH
+from website.web.api.problems import is_api_path, problem
 from website.web.identity import get_current_user
 from website.web.rendering import Renderer
 
@@ -25,6 +32,7 @@ HTTP_STATUS_FOR: dict[type[errors.DomainError], int] = {
     errors.ServiceUnavailableError: 503,
 }
 _FORBIDDEN = 403
+_SERVER_ERROR = 500
 
 
 def status_for(exc: errors.DomainError) -> int:
@@ -37,7 +45,14 @@ def status_for(exc: errors.DomainError) -> int:
 
 async def _http_exception_handler(request: Request, exc: Exception) -> Response:
     """Redirect unauthenticated 403s to login; fall back to default handling."""
-    assert isinstance(exc, HTTPException)  # noqa: S101  # nosec B101
+    assert isinstance(exc, StarletteHTTPException)  # noqa: S101  # nosec B101
+    if is_api_path(request.url.path):
+        detail = (
+            exc.detail
+            if isinstance(exc.detail, str) and exc.status_code < _SERVER_ERROR
+            else None
+        )
+        return problem(exc.status_code, detail, exc.headers)
     if exc.status_code == _FORBIDDEN and not get_current_user(request):
         next_path = request.url.path
         if request.url.query:
@@ -46,6 +61,17 @@ async def _http_exception_handler(request: Request, exc: Exception) -> Response:
             url=f"/login?next={quote(next_path, safe='/')}", status_code=302
         )
     return await http_exception_handler(request, exc)
+
+
+async def _validation_error_handler(request: Request, exc: Exception) -> Response:
+    """Keep submitted API data and token passwords out of validation errors."""
+    assert isinstance(exc, RequestValidationError)  # noqa: S101  # nosec B101
+    if (
+        is_api_path(request.url.path)
+        or request.url.path.rstrip("/") == CREDENTIALS_PATH
+    ):
+        return problem(422, "One or more request fields are invalid")
+    return await request_validation_exception_handler(request, exc)
 
 
 async def _domain_error_handler(request: Request, exc: Exception) -> Response:
@@ -87,6 +113,7 @@ async def _rate_limit_exceeded_handler(request: Request, exc: Exception) -> Resp
 
 def register_exception_handlers(app: FastAPI) -> None:
     """Install the website's exception handlers on *app*."""
-    app.add_exception_handler(HTTPException, _http_exception_handler)
+    app.add_exception_handler(StarletteHTTPException, _http_exception_handler)
+    app.add_exception_handler(RequestValidationError, _validation_error_handler)
     app.add_exception_handler(errors.DomainError, _domain_error_handler)
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
