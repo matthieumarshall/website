@@ -28,6 +28,15 @@ from website.services.uploads import DOCUMENT_POLICY, FileStore, UploadedFile
 STAFF = "/api/v1/staff"
 
 
+def test_about_links_to_public_api_with_saved_page_content(api_client, test_db):
+    repository.upsert_static_page(test_db, "about", "<p>Custom about text</p>", None)
+    response = api_client.get("/about")
+    assert response.status_code == 200
+    assert "Custom about text" in response.text
+    assert 'href="/api/docs"' in response.text
+    assert api_client.get("/api/docs").status_code == 200
+
+
 @pytest.fixture
 def api_client(
     test_db: duckdb.DuckDBPyConnection, tmp_path: Path
