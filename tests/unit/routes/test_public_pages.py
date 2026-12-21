@@ -278,6 +278,9 @@ class TestAboutRoute:
         assert resp.status_code == 200
         assert "About Us" in resp.text
         assert "Work in progress" in resp.text
+        assert "Public API" in resp.text
+        assert "currently unavailable" in resp.text
+        assert 'href="/api/docs"' not in resp.text
 
 
 class TestDismissCookieNotice:

@@ -60,9 +60,18 @@ def contact(request: Request, ui: RendererDep, pages: Pages) -> HTMLResponse:
 
 
 @router.get("/about", response_class=HTMLResponse)
-def about(request: Request, ui: RendererDep, pages: Pages) -> HTMLResponse:
+def about(
+    request: Request, ui: RendererDep, pages: Pages, settings: SettingsDep
+) -> HTMLResponse:
     """Show the about page."""
-    return _information_page(request, ui, pages, "about", "About Us")
+    return _information_page(
+        request,
+        ui,
+        pages,
+        "about",
+        "About Us",
+        public_api_enabled=settings.public_api_enabled,
+    )
 
 
 def _information_content(ui: RendererDep, pages: Pages, slug: str) -> str:
@@ -71,7 +80,12 @@ def _information_content(ui: RendererDep, pages: Pages, slug: str) -> str:
 
 
 def _information_page(
-    request: Request, ui: RendererDep, pages: Pages, slug: str, title: str
+    request: Request,
+    ui: RendererDep,
+    pages: Pages,
+    slug: str,
+    title: str,
+    public_api_enabled: bool = False,
 ) -> HTMLResponse:
     return ui.page(
         request,
@@ -81,6 +95,7 @@ def _information_page(
         slug=slug,
         content=_information_content(ui, pages, slug),
         is_admin=is_staff(request),
+        public_api_enabled=public_api_enabled,
     )
 
 

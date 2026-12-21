@@ -8,6 +8,18 @@
       {% if is_admin %}<a href="/{{ slug }}/edit" class="btn btn-outline-secondary btn-sm">Edit</a>{% endif %}
     </div>
     {{ content | safe }}
+    {% if slug == "about" %}
+      <section aria-labelledby="public-api-heading" class="mt-4">
+        <h2 id="public-api-heading" class="h5">Public API</h2>
+        <p>Our public API provides league seasons, fixtures, race results and standings in a machine-readable format for websites and other applications. It is read-only and does not require an account.</p>
+        <p>To protect younger athletes, names and clubs are included only for recognised adult categories.</p>
+        {% if public_api_enabled %}
+          <p><a href="/api/docs">Explore the public API documentation</a> to see the available endpoints and try requests.</p>
+        {% else %}
+          <p>The public API and its documentation are currently unavailable.</p>
+        {% endif %}
+      </section>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

@@ -46,10 +46,29 @@ def test_corrects_known_name_transcription_on_import() -> None:
         "Pos,Name\n1,Victoria B÷deker\n2,Victoria Bödeker\n3,Another B÷deker\n"
     )
     assert [row.athlete_name for row in rows] == [
-        "Victoria Bödeker",
-        "Victoria Bödeker",
+        "Victoria Bodeker",
+        "Victoria Bodeker",
         "Another B÷deker",
     ]
+
+
+def test_known_name_variants_are_normalised_in_shared_identity(test_db) -> None:
+    from website.services.result_identity import ResultIdentity
+
+    identity = ResultIdentity.load(test_db)
+    for name in (
+        "Victoria B�deker",
+        "victoria b÷deker",
+        "VICTORIA BÖDEKER",
+        "Victoria Bo\u0308deker",
+        "Victoria Bodeker",
+    ):
+        assert identity.normalise(name, "AC")[0] == "Victoria Bodeker"
+        assert (
+            parse_csv_results(f"Pos,Name\n1,{name}")[0].athlete_name
+            == "Victoria Bodeker"
+        )
+    assert identity.normalise("Another B�deker", "AC")[0] == "Another B�deker"
 
 
 def test_parse_existing_csv_format_sorts_finishers() -> None:
