@@ -142,6 +142,45 @@ def test_name_correction_migration_repairs_existing_results_and_standings(test_d
     assert members == ["Victoria Bödeker (1)", "Another B÷deker (2)"]
 
 
+def test_replacement_character_migration_repairs_historical_names(test_db):
+    season = repository.create_season(test_db, "2026-27")
+    fixture = repository.create_fixture(
+        test_db, season.id, "Round 1", "2026-10-04", "Park", "", [], ""
+    )
+    race = repository.create_race(test_db, fixture.id, "Women")
+    repository.create_result(
+        test_db, race.id, 1, "Victoria B�deker", "10:00", "SW", "F"
+    )
+    test_db.execute(
+        "INSERT INTO individual_standings "
+        "(season_id, category, position, athlete_name, total_score, is_imported) "
+        "VALUES (?, 'SW', 1, 'Victoria B�deker', 1, true)",
+        [season.id],
+    )
+    test_db.execute(
+        "INSERT INTO team_round_results "
+        "(fixture_id, category, position, team_name, club, score, scoring_members) "
+        "VALUES (?, 'Women', 1, 'AC A', 'AC', 1, ?)",
+        [fixture.id, '["Victoria B\\ufffddeker (1)", "Another B�deker (2)"]'],
+    )
+    migration = Path(
+        "migrations/0038_correct_victoria_replacement_character.sql"
+    ).read_text(encoding="utf-8")
+    test_db.execute(migration)
+    test_db.execute(migration)
+    assert (
+        repository.list_results_for_race(test_db, race.id)[0].athlete_name
+        == "Victoria Bodeker"
+    )
+    assert (
+        repository.load_individual_standings(test_db, season.id, "SW")[0].athlete_name
+        == "Victoria Bodeker"
+    )
+    assert repository.list_team_round_results_for_fixture(test_db, fixture.id)[
+        0
+    ].scoring_members == ["Victoria Bodeker (1)", "Another B�deker (2)"]
+
+
 def test_missing_team_rounds_get_penalties(test_db):
     season = repository.create_season(test_db, "2025-26")
     for code, name in (("ALP", "Alpha"), ("BET", "Beta")):
@@ -1040,3 +1079,23 @@ def test_historical_separate_u11_races_are_scored(test_db):
         assert len(rows) == 1
         assert rows[0].team_name == "Radley AC A"
         assert rows[0].score == 6
+
+
+@pytest.mark.parametrize("name", ["Victoria Bödeker", "Victoria B÷deker"])
+def test_name_migration_converts_previous_variants(test_db, name):
+    season = repository.create_season(test_db, "2026-27")
+    test_db.execute(
+        "INSERT INTO individual_standings "
+        "(season_id, category, position, athlete_name, total_score, is_imported) "
+        "VALUES (?, 'SW', 1, ?, 1, true)",
+        [season.id, name],
+    )
+    test_db.execute(
+        Path("migrations/0038_correct_victoria_replacement_character.sql").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert (
+        repository.load_individual_standings(test_db, season.id, "SW")[0].athlete_name
+        == "Victoria Bodeker"
+    )
