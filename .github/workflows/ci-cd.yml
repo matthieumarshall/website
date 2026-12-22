@@ -131,6 +131,10 @@ jobs:
           # Semgrep pins wcmatch below the fixed version; bound CI exposure with the
           # job timeout. Both pins remain in Semgrep 1.186.0, the latest available
           # when reviewed; remove these exceptions once compatible fixes ship.
+          # GHSA-rr9w-vmjp-9cg9 affects Pillow's ImageMath integer arithmetic.
+          # The website uses Pillow for image decoding, resizing and encoding, with
+          # no ImageMath calls. No fixed release is available. Upgrade Pillow and
+          # remove this exception when a patched release ships.
           # The locked export already contains the complete, pinned dependency
           # graph, so audit it directly without resolving it again via pip.
           uv run pip-audit \
@@ -147,6 +151,7 @@ jobs:
             --ignore GHSA-xcq7-p3pf-p88h \
             --ignore GHSA-qx49-fqc8-xw99 \
             --ignore GHSA-53pm-wgxf-c6qf \
+            --ignore GHSA-rr9w-vmjp-9cg9 \
             --ignore GHSA-mf5v-w3w3-f6cg || exit 1
 
       - name: gitleaks - Scan for secrets
