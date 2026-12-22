@@ -120,8 +120,7 @@ jobs:
              fi'
 
       # ------------------------------------------------------------------
-      # Deploy: pull → verify Chromium → stop service → sync deps → migrate
-      # → start → check.
+      # Deploy: pull → stop service → sync deps → migrate → start → check.
       # The service is stopped before migrations because DuckDB holds an
       # exclusive file lock on the database while uvicorn is connected.
       # Any failure after stopping the service restores the previous
@@ -150,24 +149,6 @@ jobs:
              echo "--- Ensuring Python 3.14 is installed ---"
              uv python install 3.14
 
-             echo "--- Checking Chromium system dependencies before downtime ---"
-             if ! ./.venv/bin/python -m playwright install chromium; then
-               echo "CHROMIUM_PREFLIGHT_FAILED"
-               echo "Could not install Chromium; production service was not stopped."
-               exit 1
-             fi
-             if ! ./.venv/bin/python -c "
-               from playwright.sync_api import sync_playwright
-               p = sync_playwright().start()
-               browser = p.chromium.launch()
-               browser.close()
-               p.stop()
-             "; then
-               echo "CHROMIUM_PREFLIGHT_FAILED"
-               echo "Chromium could not launch. Install its Linux system dependencies; production service was not stopped."
-               exit 1
-             fi
-
              rollback_active=false
              on_error() {
                original_status=$1
@@ -183,7 +164,6 @@ jobs:
                sudo systemctl stop oxcross || rollback_status=1
                git reset --hard "$previous_commit" || rollback_status=1
                uv sync --python 3.14 --locked --no-dev || rollback_status=1
-               uv run --python 3.14 playwright install chromium || rollback_status=1
                sudo systemctl start oxcross || rollback_status=1
 
                echo "--- Checking rolled-back service health ---"
@@ -225,16 +205,6 @@ jobs:
              echo "--- Syncing production dependencies ---"
              uv sync --python 3.14 --locked --no-dev
 
-             echo "--- Installing Chromium for results scraping ---"
-             uv run --python 3.14 playwright install chromium
-             uv run --python 3.14 python -c "
-               from playwright.sync_api import sync_playwright
-               p = sync_playwright().start()
-               browser = p.chromium.launch()
-               browser.close()
-               p.stop()
-             "
-
              echo "--- Running migrations ---"
              uv run --python 3.14 python scripts/_apply_migrations.py
 
@@ -271,9 +241,6 @@ jobs:
           elif grep -Fq "ROLLBACK_RESULT=failure" "$RUNNER_TEMP/deploy.log"; then
             echo "result=rollback_failed" >> "$GITHUB_OUTPUT"
             exit "$deploy_status"
-          elif grep -Fq "CHROMIUM_PREFLIGHT_FAILED" "$RUNNER_TEMP/deploy.log"; then
-            echo "result=chromium_preflight_failed" >> "$GITHUB_OUTPUT"
-            exit "$deploy_status"
           elif grep -Fq "DEPLOY_FAILED_BEFORE_STOP" "$RUNNER_TEMP/deploy.log"; then
             echo "result=failed_before_stop" >> "$GITHUB_OUTPUT"
             exit "$deploy_status"
@@ -308,12 +275,6 @@ jobs:
               printf '%s\n' \
                 "Manual intervention is required. The previous application commit was \`${{ steps.check.outputs.deployed }}\`." \
                 >> "$GITHUB_STEP_SUMMARY"
-              ;;
-            chromium_preflight_failed)
-              echo "## Deployment stopped before downtime: Chromium preflight failed" >> "$GITHUB_STEP_SUMMARY"
-              printf '%s\n' \
-                "The service was not stopped. Check the deploy logs and provision" \
-                "Chromium's Linux system dependencies before retrying." >> "$GITHUB_STEP_SUMMARY"
               ;;
             failed_before_stop)
               echo "## Deployment failed before stopping the service" >> "$GITHUB_STEP_SUMMARY"
