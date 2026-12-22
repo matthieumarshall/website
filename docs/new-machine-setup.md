@@ -87,22 +87,11 @@ just seed-user <username> <password> admin
 
 ---
 
-## 6. Install Playwright Browsers (for UI tests and results sync)
+## 6. Install Playwright Browsers for UI Tests
 
 ```powershell
-uv run playwright install
+uv run --extra test playwright install
 ```
-
-The results-sync scraper uses Chromium. On the production VPS, install Chromium's
-Linux system dependencies once after creating the project's virtual environment:
-
-```sh
-sudo /home/manager/website/.venv/bin/python -m playwright install-deps chromium
-```
-
-Deployments install and verify the Chromium browser, but do not use privileged
-package installation. Repeat the system-dependency installation if a Playwright
-upgrade changes its required Linux libraries.
 
 ---
 
