@@ -127,10 +127,6 @@ jobs:
           # contexts. Remove these exceptions when Semgrep updates its pins.
           # GHSA-qx49-fqc8-xw99 affects MCP OAuth clients; this job runs only the
           # Semgrep CLI and does not connect to MCP servers with OAuth credentials.
-          # GHSA-53pm-wgxf-c6qf can slow wildcard matching on crafted filenames.
-          # Semgrep pins wcmatch below the fixed version; bound CI exposure with the
-          # job timeout. Both pins remain in Semgrep 1.186.0, the latest available
-          # when reviewed; remove these exceptions once compatible fixes ship.
           # GHSA-rr9w-vmjp-9cg9 affects Pillow's ImageMath integer arithmetic.
           # The website uses Pillow for image decoding, resizing and encoding, with
           # no ImageMath calls. No fixed release is available. Upgrade Pillow and
@@ -150,7 +146,6 @@ jobs:
             --ignore GHSA-rwrf-2pqf-9j8j \
             --ignore GHSA-xcq7-p3pf-p88h \
             --ignore GHSA-qx49-fqc8-xw99 \
-            --ignore GHSA-53pm-wgxf-c6qf \
             --ignore GHSA-rr9w-vmjp-9cg9 \
             --ignore GHSA-mf5v-w3w3-f6cg || exit 1
 
@@ -243,19 +238,19 @@ jobs:
         run: uv sync --locked --all-extras
 
       - name: Restore EA certificate
+        env:
+          EA_CERT_PFX_BASE64: ${{ secrets.EA_CERT_PFX_BASE64 }}
         run: |
-          echo "${{ secrets.EA_CERT_PFX_BASE64 }}" | base64 --decode > ea_test_cert.pfx
-
-      - name: Export EA environment variables
-        run: |
-          echo "EA_CERT_PATH=$(pwd)/ea_test_cert.pfx" >> $GITHUB_ENV
-          echo "EA_CERT_PASSWORD=${{ secrets.EA_CERT_PASSWORD }}" >> $GITHUB_ENV
-          echo "EA_CALL_KEY=${{ secrets.EA_CALL_KEY }}" >> $GITHUB_ENV
-          echo "EA_CALL_SECRET=${{ secrets.EA_CALL_SECRET }}" >> $GITHUB_ENV
-          echo "EA_STAGING=true" >> $GITHUB_ENV
+          printf '%s' "$EA_CERT_PFX_BASE64" | base64 --decode > ea_test_cert.pfx
 
       - name: Run pytest with coverage
         # Fails if total coverage drops below fail_under in .coveragerc.
+        env:
+          EA_CERT_PATH: ${{ github.workspace }}/ea_test_cert.pfx
+          EA_CERT_PASSWORD: ${{ secrets.EA_CERT_PASSWORD }}
+          EA_CALL_KEY: ${{ secrets.EA_CALL_KEY }}
+          EA_CALL_SECRET: ${{ secrets.EA_CALL_SECRET }}
+          EA_STAGING: "true"
         run: |
           uv run pytest tests/unit/ --tb=short \
             --cov=src/website --cov-config=.coveragerc \

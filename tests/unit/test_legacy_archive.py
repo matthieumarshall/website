@@ -210,3 +210,102 @@ def test_reviewed_round_date_replaces_only_the_expected_placeholder(
     assert (stored.date.isoformat(), stored.location_name) == (date_after, venue_after)
     assert repository.get_race_by_id(test_db, race.id) == race
     assert importer.counts["fixture_dates_corrected"] == int(date_before != date_after)
+
+
+def test_staff_can_add_and_edit_historical_team_standings(test_db, admin_client):
+    season = repository.create_season(test_db, "2001-2002")
+    url = f"/standings/historical/edit?season_id={season.id}&standings_type=team"
+    assert admin_client.get(url).status_code == 404
+    test_db.execute("UPDATE seasons SET is_archived = true WHERE id = ?", [season.id])
+    assert admin_client.get(url + "&row_id=999").status_code == 404
+    form = admin_client.get(url)
+    assert form.status_code == 200
+    match = re.search(r'name="csrf_token"\s+value="([^"]+)"', form.text)
+    assert match is not None
+    data = {
+        "csrf_token": match.group(1),
+        "season_id": season.id,
+        "standings_type": "team",
+        "original_category": "Men",
+        "category": "Men",
+        "name": "Oxford A",
+        "club": "Oxford",
+        "team_label": "A",
+        "position": 1,
+        "total_score": 23,
+        "rounds_competed": 1,
+        "fixture_scores": '{"r3":23}',
+    }
+    for invalid in (
+        {"name": " "},
+        {"fixture_scores": "invalid JSON"},
+        {"fixture_scores": '{"round":"invalid"}'},
+    ):
+        response = admin_client.post("/standings/historical/edit", data=data | invalid)
+        assert response.status_code == 422
+    response = admin_client.post(
+        "/standings/historical/edit", data=data, follow_redirects=False
+    )
+    assert response.status_code == 303
+    row = repository.load_team_standings(test_db, season.id)[0]
+    assert row.team_label == "A" and row.total_score == 23
+    response = admin_client.post(
+        "/standings/historical/edit",
+        data=data | {"row_id": row.id, "total_score": 21},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    overview = admin_client.get(f"/standings?season_id={season.id}&standings_type=team")
+    assert overview.status_code == 200 and ">Men<" in overview.text
+    rows = repository.load_team_standings(test_db, season.id)
+    assert len(rows) == 1 and rows[0].id == row.id and rows[0].total_score == 21
+
+
+def test_archive_pdf_can_be_downloaded_from_the_configured_root(
+    test_db, test_client, monkeypatch, tmp_path
+):
+    from website.main import app
+
+    season = repository.create_season(test_db, "2001-2002")
+    monkeypatch.setattr(
+        app.state,
+        "settings",
+        app.state.settings.model_copy(update={"results_pdf_root": tmp_path}),
+    )
+    content = b"%PDF-1.6\n"
+    (tmp_path / "round.pdf").write_bytes(content)
+    ids = test_db.execute(
+        "INSERT INTO legacy_archive_documents (season_id, title, filename, staff_only)"
+        " VALUES (?, 'Round 1', 'round.pdf', false),"
+        " (?, 'Invalid path', '../outside.pdf', false) RETURNING id",
+        [season.id, season.id],
+    ).fetchall()
+    response = test_client.get(f"/standings/source/{ids[0][0]}")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.content == content
+    assert test_client.get(f"/standings/source/{ids[1][0]}").status_code == 404
+
+
+def test_staff_can_rename_a_season_from_the_rounds_page(test_db, admin_client):
+    first = repository.create_season(test_db, "2001-2002")
+    second = repository.create_season(test_db, "2002-2003")
+    reply = admin_client.get(f"/fixtures?season_id={first.id}")
+    match = re.search(r'name="csrf_token"\s+value="([^"]+)"', reply.text)
+    assert match is not None
+    url = f"/fixtures/seasons/{first.id}/rename"
+    data = {"csrf_token": match.group(1)}
+    assert admin_client.post(url, data=data | {"name": " "}).status_code == 422
+    assert admin_client.post(url, data=data | {"name": second.name}).status_code == 409
+    response = admin_client.post(
+        url, data=data | {"name": "2001–02 league"}, follow_redirects=False
+    )
+    assert response.status_code == 302
+    rename = repository.get_season_by_id(test_db, first.id)
+    assert rename is not None and rename.name == "2001–02 league"
+    assert (
+        admin_client.post(
+            "/fixtures/seasons", data=data | {"name": rename.name}
+        ).status_code
+        == 409
+    )

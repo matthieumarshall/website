@@ -208,8 +208,12 @@ dev = [
 ]
 
 ci = [
-    "semgrep",
+    "semgrep>=1.182.1",
 ]
+
+[tool.uv]
+# Semgrep's CI-only glob dependency is capped below the patched release.
+override-dependencies = ["wcmatch>=13,<14"]
 
 [dependency-groups]
 dev = [
