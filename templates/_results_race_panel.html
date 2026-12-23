@@ -1,9 +1,13 @@
+{% if archive_documents %}
+<p class="text-muted">Native results may cover only part of this round.</p>
+<ul>{% for document in archive_documents %}<li><a href="/standings/source/{{ document.id }}">{{ document.title }} (PDF)</a></li>{% endfor %}</ul>
+{% endif %}
 {% if request.headers.get('HX-Request') and request.url.path == '/results/race-panel' %}
 {% set exports_oob = true %}{% include "_results_round_exports.html" %}
 {% endif %}
 {% if not races %}
 <p class="text-muted">No results available for this fixture.</p>
-{% if active_fixture and active_fixture.source_pdf %}
+{% if active_fixture and active_fixture.source_pdf and not archive_documents %}
 <a
   href="/results/source-pdf?fixture_id={{ active_fixture.id }}"
   class="btn btn-sm btn-outline-secondary"
@@ -146,7 +150,7 @@
         download
         aria-label="Export results as PDF"
       >↓ PDF</a>
-      {% if active_fixture and active_fixture.source_pdf %}
+      {% if active_fixture and active_fixture.source_pdf and not archive_documents %}
       <a
         href="/results/source-pdf?fixture_id={{ active_fixture.id }}"
         class="btn btn-sm btn-outline-secondary"

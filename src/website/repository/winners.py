@@ -8,7 +8,8 @@ WINNER_TYPES = ("individual", "team")
 WINNER_MODES = ("replace", "supplement")
 
 _OVERRIDE_SELECT = (
-    "SELECT wo.id, wo.season_id, s.name AS season_name, wo.winner_type,"
+    "SELECT wo.id, wo.season_id, COALESCE(s.display_name, s.name) AS season_name,"
+    " wo.winner_type,"
     " wo.category, wo.winner_name, wo.club, wo.total_score, wo.note, wo.mode,"
     " wo.is_active, wo.updated_by_id FROM winner_overrides wo"
     " JOIN seasons s ON s.id = wo.season_id"
@@ -164,25 +165,39 @@ def list_public_winners(db: Connection) -> list[PublicWinner]:
     winners = fetch_all(
         db,
         PublicWinner,
-        "SELECT s.name AS season_name, s.id AS season_id,"
+        "SELECT COALESCE(s.display_name, s.name) AS season_name, s.id AS season_id,"
         " 'individual' AS winner_type, i.category, i.athlete_name AS winner_name,"
         " i.club, i.total_score FROM individual_standings i"
         " JOIN seasons s ON s.id = i.season_id WHERE i.position = 1"
+        " AND (i.is_imported OR NOT s.is_archived)"
         " UNION ALL"
-        " SELECT s.name, s.id, 'team', t.category, t.team_name, t.club,"
+        " SELECT COALESCE(s.display_name, s.name), s.id, 'team',"
+        " t.category, t.team_name, t.club,"
         " t.total_score FROM team_standings t"
         " JOIN seasons s ON s.id = t.season_id WHERE t.position = 1"
+        " AND (t.is_imported OR NOT s.is_archived)"
         " ORDER BY season_name DESC, 3, 4, 5",
     )
-    for override in list_winner_overrides(db, active_only=True):
-        key = (override.season_id, override.winner_type, override.category)
-        if override.mode == "replace":
-            winners = [
-                winner
-                for winner in winners
-                if (winner.season_id, winner.winner_type, winner.category) != key
-            ]
-        winners.append(_override_as_winner(override))
+    overrides = list_winner_overrides(db, active_only=True)
+    replaced = {
+        (override.season_id, override.winner_type, override.category)
+        for override in overrides
+        if override.mode == "replace"
+    }
+    winners = [
+        winner
+        for winner in winners
+        if (winner.season_id, winner.winner_type, winner.category) not in replaced
+    ]
+    for override in overrides:
+        if not any(
+            winner.season_id == override.season_id
+            and winner.winner_type == override.winner_type
+            and winner.category == override.category
+            and winner.winner_name.casefold() == override.winner_name.casefold()
+            for winner in winners
+        ):
+            winners.append(_override_as_winner(override))
     return sorted(
         winners,
         key=lambda winner: (

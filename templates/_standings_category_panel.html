@@ -1,11 +1,20 @@
 {% if request.headers.get('HX-Request') %}
 {% set recalculate_oob = true %}{% include "_standings_recalculate.html" %}
 {% endif %}
+{% if selected_season and selected_season.is_archived %}
+  <p class="text-muted">Published archive standings. Missing categories have no verified table.</p>
+  {% if is_admin %}
+  <a class="btn btn-sm btn-outline-primary mb-2" href="/standings/historical/edit?season_id={{ selected_season.id }}&amp;standings_type={{ standings_type }}">Add historical standing</a>
+  {% endif %}
+  {% if archive_documents %}<ul>
+    {% for document in archive_documents %}<li><a href="/standings/source/{{ document.id }}">{{ document.title }} (PDF)</a></li>{% endfor %}
+  </ul>{% endif %}
+{% endif %}
 {% if not selected_season %}
 <p class="text-muted">No season selected.</p>
 {% elif not categories %}
 <p class="text-muted">
-  No standings categories are configured for {{ selected_season.name }}.
+  No verified standings are available for {{ selected_season.name }}.
 </p>
 {% else %}
 {% if stale %}

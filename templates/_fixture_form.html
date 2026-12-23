@@ -107,6 +107,11 @@
   {% endif %}
 
   <div class="mb-3">
+    {% if season and season.is_archived %}
+    <label for="fixture-round-number" class="form-label">Published round number</label>
+    <input class="form-control" id="fixture-round-number" name="round_number" type="number" min="1"
+      value="{{ fixture.round_number if fixture and fixture.round_number else '' }}">
+    {% endif %}
     <label for="fixture-title" class="form-label">Round title <span aria-hidden="true" class="text-danger">*</span></label>
     <input
       type="text"
@@ -152,7 +157,7 @@
       id="fixture-address"
       name="address"
       value="{{ src.address if src else '' }}"
-      required
+      {% if not season or not season.is_archived %}required{% endif %}
       maxlength="255"
     >
   </div>

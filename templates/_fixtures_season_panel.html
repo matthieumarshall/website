@@ -1,3 +1,12 @@
+{% if selected_season and current_user and current_user.role in (UserRole.admin.value, UserRole.content_creator.value) %}
+<details class="mb-3"><summary>Rename season</summary>
+  <form method="post" action="/fixtures/seasons/{{ selected_season.id }}/rename" class="d-flex gap-2 mt-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input name="name" value="{{ selected_season.name }}" aria-label="Season name" required>
+    <button class="btn btn-sm btn-outline-primary" type="submit">Save name</button>
+  </form>
+</details>
+{% endif %}
 {% if not selected_season %}
 <p class="text-muted">No season selected.</p>
 {% elif not fixtures %}

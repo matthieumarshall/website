@@ -1,18 +1,22 @@
 """Season standings pages and staff recalculation."""
 
 from typing import Annotated, Literal
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from website.errors import NotFoundError
 from website.export import build_standings_csv, build_standings_pdf
-from website.models.forms import SeasonScopeForm
+from website.models.forms import HistoricalStandingForm, SeasonScopeForm
 from website.models.standings import IndividualStanding
-from website.services.standings import StandingRow
+from website.repository.legacy_archive import get_document, list_documents
+from website.services.standings import StandingRow, historical_score_fields
 from website.web.csrf import CsrfProtected
-from website.web.deps import RendererDep, Standings
+from website.web.deps import DbDep, RendererDep, SettingsDep, Standings
 from website.web.identity import is_staff
 from website.web.security import RequireStaff
+from website.web.stored_files import stored_file_response
 
 router = APIRouter(prefix="/standings")
 _PAGE = "standings"
@@ -23,6 +27,7 @@ def standings(
     request: Request,
     service: Standings,
     ui: RendererDep,
+    db: DbDep,
     season_id: int | None = None,
     standings_type: Literal["individual", "team"] = "individual",
 ) -> HTMLResponse:
@@ -35,6 +40,11 @@ def standings(
         is_admin=is_staff(request),
         view=view,
         standings_type=standings_type,
+        archive_documents=list_documents(
+            db, season_id or view.selected_season.id, staff=is_staff(request)
+        )
+        if view.selected_season
+        else [],
     )
 
 
@@ -43,6 +53,7 @@ def standings_category_panel(
     request: Request,
     service: Standings,
     ui: RendererDep,
+    db: DbDep,
     season_id: int | None = None,
     standings_type: Literal["individual", "team"] = "individual",
 ) -> HTMLResponse:
@@ -57,6 +68,11 @@ def standings_category_panel(
         stale=view.stale,
         is_admin=is_staff(request),
         standings_type=standings_type,
+        archive_documents=list_documents(
+            db, season_id or view.selected_season.id, staff=is_staff(request)
+        )
+        if view.selected_season
+        else [],
     )
 
 
@@ -71,7 +87,9 @@ def standings_table(
 ) -> HTMLResponse:
     """HTMX: swap in one category's standings table."""
     table = service.table(season_id, category, standings_type)
-    return ui.page(request, "_standings_table.html", _PAGE, view=table)
+    return ui.page(
+        request, "_standings_table.html", _PAGE, view=table, is_admin=is_staff(request)
+    )
 
 
 def _attachment(filename: str) -> dict[str, str]:
@@ -157,3 +175,60 @@ def standings_recalculate(
     return RedirectResponse(
         url=f"/standings?season_id={form.season_id}", status_code=303
     )
+
+
+@router.get("/source/{document_id}")
+def archive_source(
+    document_id: int, request: Request, db: DbDep, settings: SettingsDep
+) -> Response:
+    """Serve a compressed PDF used to fill a gap in the historical archive."""
+    document = get_document(db, document_id, staff=is_staff(request))
+    root = settings.results_pdf_root.resolve()
+    path = (root / document.filename).resolve()
+    if not path.is_relative_to(root):
+        raise NotFoundError("Archive source not found")
+    return stored_file_response(
+        path,
+        request.scope,
+        media_type="application/pdf",
+        filename=document.title + ".pdf",
+    )
+
+
+@router.get("/historical/edit", response_class=HTMLResponse)
+def historical_standing_form(
+    request: Request,
+    _: RequireStaff,
+    service: Standings,
+    ui: RendererDep,
+    season_id: int,
+    standings_type: Literal["individual", "team"],
+    category: str = "",
+    row_id: int | None = None,
+) -> HTMLResponse:
+    """Open the editor for an existing or new published standing."""
+    view, row = service.historical_editor(season_id, category, standings_type, row_id)
+    scores = historical_score_fields(row, view.fixtures) if row is not None else {}
+    return ui.page(
+        request,
+        "historical_standing_form.html",
+        _PAGE,
+        view=view,
+        row=row,
+        scores=scores,
+    )
+
+
+@router.post("/historical/edit")
+def save_historical_standing(
+    form: Annotated[HistoricalStandingForm, Form()],
+    _: RequireStaff,
+    _csrf: CsrfProtected,
+    service: Standings,
+) -> RedirectResponse:
+    """Save an official archive row without running the live scorer."""
+    service.save_historical(form)
+    query = urlencode(
+        {"season_id": form.season_id, "standings_type": form.standings_type}
+    )
+    return RedirectResponse(f"/standings?{query}", status_code=303)

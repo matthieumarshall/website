@@ -45,6 +45,7 @@ from website.models import (
     Fixture,
     Result,
 )
+from website.repository.seasons import season_is_archived
 from website.services.club_identity import ClubRegistry
 from website.services.standings_categories import (
     add_oxl_categories,
@@ -144,6 +145,8 @@ def recalculate_standings(
     When called inside an existing transaction, the caller owns its commit and
     rollback.
     """
+    if season_is_archived(db, season_id):
+        return
     calculation = _score_season(db, season_id)
     if calculation is None:
         repository.replace_calculated_individual_standings(db, season_id, [])

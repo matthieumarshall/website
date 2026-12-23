@@ -5,7 +5,9 @@ browsers send ``"on"`` when ticked and omit the field otherwise.  Values are
 kept as submitted; services own normalisation and business validation.
 """
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class _Form(BaseModel):
@@ -58,6 +60,30 @@ class FixtureForm(_Form):
     copy_from_fixture_id: int | None = None
     copy_maps: bool = False
     copy_races: bool = False
+    round_number: int | None = Field(default=None, ge=1)
+
+    @field_validator("round_number", mode="before")
+    @classmethod
+    def blank_round_number(cls, value: object) -> object:
+        """Allow the normal automatic round number when the form leaves it blank."""
+        return None if value == "" else value
+
+
+class HistoricalStandingForm(_Form):
+    """A staff correction to a published standings row."""
+
+    season_id: int
+    standings_type: Literal["individual", "team"]
+    row_id: int | None = None
+    category: str
+    original_category: str = ""
+    name: str
+    club: str = ""
+    team_label: str = ""
+    position: int = Field(ge=1)
+    total_score: int
+    rounds_competed: int = Field(ge=0)
+    fixture_scores: str = "{}"
 
 
 class FixtureCopyForm(FixtureForm):

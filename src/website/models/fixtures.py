@@ -65,6 +65,7 @@ class Season(BaseModel):
     id: int
     name: str
     created_at: datetime
+    is_archived: bool = False
 
 
 class SeasonCreate(BaseModel):

@@ -3,7 +3,7 @@
 {% if not rows %}
 <p class="text-muted py-2">No standings data available for {{ category }}.</p>
 {% else %}
-{% set has_divisions = standings_type == "team" and category | lower in ("men", "women", "senior men", "senior women") %}
+{% set has_divisions = not season.is_archived and standings_type == "team" and category | lower in ("men", "women", "senior men", "senior women") %}
 {% if has_divisions %}
 <label for="team-division-filter" class="form-label">Division</label>
 <select id="team-division-filter" class="form-select form-select-sm w-auto" data-team-filter><option value="">All divisions</option>{% for div in (1, 2, 3) %}<option value="{{ div }}">Division {{ div }}</option>{% endfor %}</select>
@@ -45,10 +45,11 @@
         <th scope="col">Club</th>
         {# One column per fixture #}
         {% for fixture in fixtures %}
-        <th scope="col" class="text-center">R{{ loop.index }}</th>
+        <th scope="col" class="text-center">R{{ fixture.round_number or loop.index }}</th>
         {% endfor %}
         <th scope="col" class="text-end">Total</th>
         <th scope="col" class="text-center">Rds</th>
+        {% if season.is_archived and is_admin %}<th scope="col">Edit</th>{% endif %}
       </tr>
     </thead>
     <tbody>
@@ -92,6 +93,9 @@
         {% endfor %}
         <td class="text-end fw-semibold">{{ row.total_score }}</td>
         <td class="text-center">{{ row.rounds_competed }}</td>
+      {% if season.is_archived and is_admin %}
+        <td><a href="/standings/historical/edit?{{ export_query }}&amp;row_id={{ row.id }}" aria-label="Edit position {{ row.position }}">Edit</a></td>
+        {% endif %}
       </tr>
       {% endfor %}
     </tbody>

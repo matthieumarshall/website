@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Edit historical standings{% endblock %}
+{% block content %}
+<h1 class="h3">{{ "Edit" if row else "Add" }} {{ standings_type }} standing for {{ season.name }}</h1>
+<form method="post" class="vstack gap-3" style="max-width: 32rem">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="season_id" value="{{ season.id }}">
+  <input type="hidden" name="standings_type" value="{{ standings_type }}">
+  <input type="hidden" name="original_category" value="{{ category }}">
+  {% if row %}<input type="hidden" name="row_id" value="{{ row.id }}">{% endif %}
+  <label>Published category <input class="form-control" name="category" value="{{ category }}" required></label>
+  <label>{{ "Team" if standings_type == "team" else "Athlete" }} <input class="form-control" name="name" value="{{ (row.team_name if standings_type == 'team' else row.athlete_name) if row else '' }}" required></label>
+  <label>Club <input class="form-control" name="club" value="{{ row.club or '' if row else '' }}"></label>
+  {% if standings_type == "team" %}<label>Team label <input class="form-control" name="team_label" value="{{ row.team_label or '' if row else '' }}"></label>{% endif %}
+  <label>Published position <input class="form-control" name="position" type="number" min="1" value="{{ row.position if row else '' }}" required></label>
+  <label>Total score <input class="form-control" name="total_score" type="number" value="{{ row.total_score if row else '' }}" required></label>
+  <label>Rounds competed <input class="form-control" name="rounds_competed" type="number" min="0" value="{{ row.rounds_competed if row else 0 }}" required></label>
+  <label>Round scores <textarea class="form-control" name="fixture_scores" aria-describedby="score-help">{{ scores | tojson }}</textarea></label>
+  <p id="score-help" class="form-text">Use round labels and scores, for example {"r1": 8, "r3": 4}.</p>
+  <div><button type="submit" class="btn btn-primary">Save standing</button>
+    <a class="btn btn-outline-secondary" href="/standings?season_id={{ season.id }}&amp;standings_type={{ standings_type }}">Cancel</a></div>
+</form>
+{% endblock %}

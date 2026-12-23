@@ -160,6 +160,21 @@ def get_fixture_by_id(db: Connection, fixture_id: int) -> Fixture | None:
     )
 
 
+def _claim_round_number(
+    db: Connection, fixture_id: int, season_id: int, round_number: int
+) -> None:
+    if db.execute(
+        "SELECT 1 FROM fixtures WHERE season_id = ? AND round_number = ? AND id <> ?",
+        [season_id, round_number, fixture_id],
+    ).fetchone():
+        raise ValueError("That round number is already in use")
+    db.execute(
+        "INSERT INTO fixture_round_slots VALUES (?, ?, ?)"
+        " ON CONFLICT (fixture_id) DO UPDATE SET round_number = excluded.round_number",
+        [season_id, round_number, fixture_id],
+    )
+
+
 def create_fixture(  # noqa: PLR0913 — one parameter per fixture column
     db: Connection,
     season_id: int,
@@ -173,6 +188,7 @@ def create_fixture(  # noqa: PLR0913 — one parameter per fixture column
     longitude: float | None = None,
     what3words: str | None = None,
     details: str = "",
+    round_number: int | None = None,
 ) -> Fixture:
     """Insert a fixture and return it.
 
@@ -182,18 +198,20 @@ def create_fixture(  # noqa: PLR0913 — one parameter per fixture column
     if any(entry.race_id is not None for entry in timetable):
         raise ValueError("A new round cannot link a race from another round.")
     current_count = count_fixtures_for_season(db, season_id)
-    if current_count >= MAX_FIXTURES_PER_SEASON:
+    if current_count >= MAX_FIXTURES_PER_SEASON and round_number is None:
         raise ValueError(
             f"Season {season_id} already has {current_count} fixtures "
             f"(maximum is {MAX_FIXTURES_PER_SEASON})."
         )
-    row = db.execute(
-        "SELECT COALESCE(MAX(round_number), 0) + 1 FROM fixtures WHERE season_id = ?",
-        [season_id],
-    ).fetchone()
-    if row is None:
-        raise RuntimeError("Could not allocate a round number")
-    round_number = row[0]
+    if round_number is None:
+        row = db.execute(
+            "SELECT COALESCE(MAX(round_number), 0) + 1 FROM fixtures"
+            " WHERE season_id = ?",
+            [season_id],
+        ).fetchone()
+        if row is None:
+            raise RuntimeError("Could not allocate a round number")
+        round_number = row[0]
     inserted = db.execute(
         "INSERT INTO fixtures"
         " (season_id, title, date, location_name, address, timetable,"
@@ -219,6 +237,7 @@ def create_fixture(  # noqa: PLR0913 — one parameter per fixture column
     created_id = inserted.fetchone()
     if created_id is None:
         raise RuntimeError("Could not create round")
+    _claim_round_number(db, created_id[0], season_id, round_number)
     replace_timetable_items(db, created_id[0], timetable)
     return require(get_fixture_by_id(db, created_id[0]), "fixture")
 
@@ -236,13 +255,19 @@ def update_fixture(  # noqa: PLR0913 — one parameter per fixture column
     longitude: float | None = None,
     what3words: str | None = None,
     details: str = "",
+    round_number: int | None = None,
 ) -> Fixture | None:
     """Update a fixture and return it, or None if it does not exist."""
     validate_timetable_races(db, fixture_id, timetable)
+    if round_number is not None:
+        existing = get_fixture_by_id(db, fixture_id)
+        if existing and round_number != existing.round_number:
+            _claim_round_number(db, fixture_id, existing.season_id, round_number)
     db.execute(
         "UPDATE fixtures SET title = ?, date = ?, location_name = ?, address = ?,"
         " timetable = ?, travel_instructions = ?, latitude = ?, longitude = ?,"
-        " what3words = ?, details = ? WHERE id = ?",
+        " what3words = ?, details = ?, round_number = COALESCE(?, round_number)"
+        " WHERE id = ?",
         [
             title,
             date,
@@ -254,6 +279,7 @@ def update_fixture(  # noqa: PLR0913 — one parameter per fixture column
             longitude,
             what3words,
             details,
+            round_number,
             fixture_id,
         ],
     )
@@ -275,6 +301,7 @@ def delete_fixture(db: Connection, fixture_id: int) -> bool:
     db.execute("DELETE FROM races WHERE fixture_id = ?", [fixture_id])
     db.execute("DELETE FROM fixture_documents WHERE fixture_id = ?", [fixture_id])
     db.execute("DELETE FROM fixture_images WHERE fixture_id = ?", [fixture_id])
+    db.execute("DELETE FROM fixture_round_slots WHERE fixture_id = ?", [fixture_id])
     db.execute("DELETE FROM fixtures WHERE id = ?", [fixture_id])
     return True
 

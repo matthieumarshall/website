@@ -389,6 +389,14 @@
   ],
   [
     "GET",
+    "/standings/historical/edit"
+  ],
+  [
+    "GET",
+    "/standings/source/{document_id}"
+  ],
+  [
+    "GET",
     "/standings/table"
   ],
   [
@@ -649,6 +657,10 @@
   ],
   [
     "POST",
+    "/fixtures/seasons/{season_id}/rename"
+  ],
+  [
+    "POST",
     "/fixtures/{fixture_id}/race/{race_id}/results"
   ],
   [
@@ -706,6 +718,10 @@
   [
     "POST",
     "/rules-and-constitution/edit"
+  ],
+  [
+    "POST",
+    "/standings/historical/edit"
   ],
   [
     "POST",

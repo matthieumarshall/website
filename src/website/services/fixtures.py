@@ -23,6 +23,7 @@ from website.models import (
 )
 from website.models.fixtures import parse_timetable_json
 from website.models.forms import FixtureForm
+from website.repository.seasons import rename_season
 from website.richtext import sanitise_html
 from website.services._common import found
 from website.services.standings_calculator import recalculate_standings
@@ -275,7 +276,17 @@ class FixtureService:
             raise ValidationError("Season name cannot be empty")
         try:
             return repository.create_season(self._db, validated.name)
-        except repository.IntegrityError as exc:
+        except (repository.IntegrityError, ValueError) as exc:
+            raise ConflictError("A season with that name already exists") from exc
+
+    def rename_season(self, season_id: int, name: str) -> None:
+        """Rename the selected season."""
+        self.get_season(season_id)
+        if not name.strip():
+            raise ValidationError("Season name cannot be empty")
+        try:
+            rename_season(self._db, season_id, name.strip())
+        except (repository.IntegrityError, ValueError) as exc:
             raise ConflictError("A season with that name already exists") from exc
 
     def delete_season(self, season_id: int) -> None:
@@ -298,7 +309,7 @@ class FixtureService:
         """
         season = self.get_season(season_id)
         count = repository.count_fixtures_for_season(self._db, season_id)
-        if count >= MAX_FIXTURES_PER_SEASON:
+        if count >= MAX_FIXTURES_PER_SEASON and not season.is_archived:
             raise ConflictError(
                 f"Season already has {count} fixtures "
                 f"(maximum is {MAX_FIXTURES_PER_SEASON})."
@@ -308,7 +319,7 @@ class FixtureService:
     def _coordinates(
         self, fixture: FixtureCreate, *, geocode_missing: bool
     ) -> tuple[float | None, float | None]:
-        if not geocode_missing or fixture.latitude is not None:
+        if not geocode_missing or fixture.latitude is not None or not fixture.address:
             return (fixture.latitude, fixture.longitude)
         coords = self._geocoder.geocode(fixture.address)
         return (coords[0], coords[1]) if coords else (None, None)
@@ -414,6 +425,8 @@ class FixtureService:
             form.copy_maps or form.copy_races
         ) and form.copy_from_fixture_id is not None:
             self.get_fixture(form.copy_from_fixture_id)
+        if form.round_number is not None and not self.get_season(season_id).is_archived:
+            raise ValidationError("Explicit round numbers are for historical seasons")
         with self._round_change() as copied_files:
             try:
                 created = repository.create_fixture(
@@ -429,9 +442,12 @@ class FixtureService:
                     longitude=longitude,
                     what3words=what3words,
                     details=fixture.details,
+                    round_number=form.round_number,
                 )
-            except ValueError as exc:
-                raise ConflictError(str(exc)) from exc
+            except (ValueError, repository.IntegrityError) as exc:
+                raise ConflictError(
+                    "That round number is already in use or the season is full"
+                ) from exc
             if form.copy_maps and form.copy_from_fixture_id is not None:
                 self._copy_images(form.copy_from_fixture_id, created.id, copied_files)
             if form.copy_races and form.copy_from_fixture_id is not None:
@@ -478,6 +494,11 @@ class FixtureService:
             form.copy_maps or form.copy_races
         ) and form.copy_from_fixture_id is not None:
             self.get_fixture(form.copy_from_fixture_id)
+        if (
+            form.round_number is not None
+            and not self.get_season(self.get_fixture(fixture_id).season_id).is_archived
+        ):
+            raise ValidationError("Explicit round numbers are for historical seasons")
         with self._round_change() as copied_files:
             try:
                 updated = repository.update_fixture(
@@ -493,7 +514,10 @@ class FixtureService:
                     longitude=longitude,
                     what3words=what3words,
                     details=fixture.details,
+                    round_number=form.round_number,
                 )
+            except repository.IntegrityError as exc:
+                raise ConflictError("That round number is already in use") from exc
             except ValueError as exc:
                 raise ValidationError(str(exc)) from exc
             updated = found(updated, "Fixture not found")
@@ -526,6 +550,10 @@ class FixtureService:
             raise ConflictError(
                 "Deleting a round with races is not yet supported safely."
             )
+        if self._db.execute(
+            "SELECT 1 FROM legacy_archive_documents WHERE fixture_id = ?", [fixture_id]
+        ).fetchone():
+            raise ConflictError("This round has published archive sources")
         repository.delete_fixture(self._db, fixture_id)
         recalculate_standings(self._db, fixture.season_id)
 

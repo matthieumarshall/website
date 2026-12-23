@@ -7,9 +7,11 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from website.errors import NotFoundError
 from website.models.forms import FixtureCopyForm, FixtureForm, SeasonForm
+from website.repository.legacy_archive import list_documents
 from website.services.fixtures import COPY_PARTS, FixtureImages
 from website.web.csrf import CsrfProtected
-from website.web.deps import Fixtures, ImageStoreDep, RendererDep, Results
+from website.web.deps import DbDep, Fixtures, ImageStoreDep, RendererDep, Results
+from website.web.identity import is_staff
 from website.web.rendering import Renderer
 from website.web.security import RequireStaff
 from website.web.uploads import read_upload
@@ -50,6 +52,7 @@ def fixtures(
     service: Fixtures,
     results_svc: Results,
     ui: RendererDep,
+    db: DbDep,
     season_id: int | None = None,
     fixture_id: int | None = None,
 ) -> HTMLResponse:
@@ -67,6 +70,14 @@ def fixtures(
         season=view.selected_season,
         view=view,
         races=races,
+        archive_documents=list_documents(
+            db,
+            view.active_fixture.season_id,
+            staff=is_staff(request),
+            fixture_id=view.active_fixture.id,
+        )
+        if view.active_fixture
+        else [],
     )
 
 
@@ -76,11 +87,12 @@ def fixtures_season_panel(
     service: Fixtures,
     results_svc: Results,
     ui: RendererDep,
+    db: DbDep,
     season_id: int | None = None,
 ) -> HTMLResponse:
     """HTMX: swap in another season's fixtures."""
     if not ui.is_htmx(request):
-        return fixtures(request, service, results_svc, ui, season_id)
+        return fixtures(request, service, results_svc, ui, db, season_id)
     view = service.season_view(season_id)
     races = (
         results_svc.race_panel(view.active_fixture.id).races
@@ -94,6 +106,14 @@ def fixtures_season_panel(
         season=view.selected_season,
         view=view,
         races=races,
+        archive_documents=list_documents(
+            db,
+            view.active_fixture.season_id,
+            staff=is_staff(request),
+            fixture_id=view.active_fixture.id,
+        )
+        if view.active_fixture
+        else [],
     )
     response.headers["HX-Push-Url"] = (
         f"/fixtures?season_id={view.selected_season.id}"
@@ -110,6 +130,7 @@ def fixtures_fixture_detail(
     service: Fixtures,
     results_svc: Results,
     ui: RendererDep,
+    db: DbDep,
     season_id: int | None = None,
 ) -> HTMLResponse:
     """HTMX: swap in a fixture's details."""
@@ -117,7 +138,7 @@ def fixtures_fixture_detail(
     if season_id is not None and detail.fixture.season_id != season_id:
         raise NotFoundError("Fixture not found")
     if not ui.is_htmx(request):
-        return fixtures(request, service, results_svc, ui, season_id, fixture_id)
+        return fixtures(request, service, results_svc, ui, db, season_id, fixture_id)
     races = results_svc.race_panel(fixture_id).races
     response = ui.page(
         request,
@@ -126,6 +147,9 @@ def fixtures_fixture_detail(
         season_id=season_id,
         view=detail,
         races=races,
+        archive_documents=list_documents(
+            db, detail.fixture.season_id, staff=is_staff(request), fixture_id=fixture_id
+        ),
     )
     response.headers["HX-Push-Url"] = (
         f"/fixtures?season_id={detail.fixture.season_id}&fixture_id={fixture_id}"
@@ -159,6 +183,19 @@ def fixtures_create_season(
 ) -> RedirectResponse:
     """Staff: create a season."""
     return _season_redirect(service.create_season(form.name).id)
+
+
+@router.post("/seasons/{season_id}/rename")
+def fixtures_rename_season(
+    season_id: int,
+    form: Annotated[SeasonForm, Form()],
+    _: RequireStaff,
+    _csrf: CsrfProtected,
+    service: Fixtures,
+) -> RedirectResponse:
+    """Rename the selected season."""
+    service.rename_season(season_id, form.name)
+    return _season_redirect(season_id)
 
 
 @router.post("/seasons/{season_id}/delete")
