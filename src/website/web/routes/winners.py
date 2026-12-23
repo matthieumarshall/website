@@ -33,6 +33,7 @@ def _panel(
         _PAGE,
         status_code=422 if error else 200,
         winners_by_type=service.winners_by_type(),
+        seasons=service.list_seasons(),
         is_staff=staff,
         error=error,
     )

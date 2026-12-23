@@ -64,6 +64,18 @@
     {% else %}
     <p class="text-muted">No {{ winner_type }} winners have been published yet.</p>
     {% endif %}
+    {% set known_seasons = winners | map(attribute="season_id") | list %}
+    {% set archived = seasons | selectattr("is_archived") | rejectattr("id", "in", known_seasons) | list %}
+    {% if archived %}
+    <details class="mt-3">
+      <summary>{{ archived | length }} archived seasons with no verified {{ winner_type }} winners</summary>
+      <ul class="mt-2">
+        {% for season in archived %}
+        <li><a href="/standings?season_id={{ season.id }}&amp;standings_type={{ winner_type }}">{{ season.name }}</a></li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
   </section>
   {% endfor %}
 </div>

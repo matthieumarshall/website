@@ -247,7 +247,7 @@ def _standings_table(
 ) -> tuple[list[str], list[list[str]]]:
     """Return the header and cell text of a standings table, as shown on the site."""
     name_header = "Team" if standings_type == "team" else "Name"
-    rounds = [f"R{i}" for i in range(1, len(fixtures) + 1)]
+    rounds = [f"R{fixture.round_number or i}" for i, fixture in enumerate(fixtures, 1)]
     has_divisions = any(
         isinstance(row, TeamStanding)
         and row.category.strip().casefold()

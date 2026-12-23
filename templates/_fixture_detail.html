@@ -19,6 +19,12 @@
       {% endif %}
     </dl>
 
+    {% if archive_documents %}
+    <h3 class="h6 mt-3">Archive sources</h3>
+    <p class="small text-muted">Native results may cover only part of this round.</p>
+    <ul>{% for document in archive_documents %}<li><a href="/standings/source/{{ document.id }}">{{ document.title }} (PDF)</a></li>{% endfor %}</ul>
+    {% endif %}
+
     {% if fixture.details %}
     <h3 class="h6 mt-3">Details</h3>
     <div class="fixture-details">{{ fixture.details | safe }}</div>

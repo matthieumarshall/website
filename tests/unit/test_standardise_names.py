@@ -142,10 +142,13 @@ def test_migration_preserves_foreign_keys_and_is_idempotent(tmp_path):
     db.execute(
         "INSERT INTO clubs (id, name, oxl_code, is_oxfordshire_member) VALUES (991, 'Headington Road Runners', 'HRR', true)"
     )
-    season = repository.create_season(db, "2025-2026")
+    season = db.execute(
+        "INSERT INTO seasons (name) VALUES ('2025-2026') RETURNING id"
+    ).fetchone()
+    assert season is not None
     db.execute(
         "INSERT INTO division_assignments (season_id, club_id, gender, division) VALUES (?, 991, 'men', 1)",
-        [season.id],
+        [season[0]],
     )
     source = Path("migrations/0035_standardise_result_names.sql")
     (directory / source.name).write_text(
@@ -336,14 +339,20 @@ def test_migration_collision_rolls_back_all_changes(tmp_path):
         "INSERT INTO club_aliases (club_id, name) VALUES (?, 'Headington RR')",
         [club.id],
     )
-    season = repository.create_season(db, "2025-2026")
-    fixture = repository.create_fixture(
-        db, season.id, "Round 1", "2025-11-01", "Park", "", [], ""
-    )
+    season = db.execute(
+        "INSERT INTO seasons (name) VALUES ('2025-2026') RETURNING id"
+    ).fetchone()
+    assert season is not None
+    fixture = db.execute(
+        "INSERT INTO fixtures (season_id, title, date, location_name, address, round_number)"
+        " VALUES (?, 'Round 1', '2025-11-01', 'Park', '', 1) RETURNING id",
+        [season[0]],
+    ).fetchone()
+    assert fixture is not None
     for name, score in (("Headington RR", 7), ("Headington Road Runners", 9)):
         db.execute(
             "INSERT INTO team_round_results (fixture_id, category, position, team_name, club, team_label, score) VALUES (?, 'Men', 1, ?, ?, 'A', ?)",
-            [fixture.id, name + " A", name, score],
+            [fixture[0], name + " A", name, score],
         )
     source = Path("migrations/0035_standardise_result_names.sql")
     (directory / source.name).write_text(

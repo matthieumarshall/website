@@ -8,6 +8,7 @@ from website import repository
 from website.db import Connection
 from website.models import TeamRoundResult, TeamStanding
 from website.models.competition import Division, DivisionNumber, Gender, Team
+from website.repository.seasons import season_is_archived
 from website.services.club_identity import ClubRegistry
 
 TeamRow = TypeVar("TeamRow", TeamRoundResult, TeamStanding)
@@ -27,6 +28,8 @@ def with_divisions(
     db: Connection, season_id: int, rows: Sequence[TeamRow]
 ) -> list[TeamRow]:
     """Rank senior teams by division, defaulting unassigned clubs to Division 3."""
+    if season_is_archived(db, season_id):
+        return list(rows)
     registry = ClubRegistry.load(db)
     assignments = {
         (a.gender, a.club_id): a.division

@@ -14,8 +14,10 @@ from website.export import (
     build_round_entry_csv,
     build_team_results_export,
 )
+from website.repository.legacy_archive import list_documents
 from website.services.results import ResultFilters, ResultsViewMode
-from website.web.deps import RendererDep, Results, SettingsDep
+from website.web.deps import DbDep, RendererDep, Results, SettingsDep
+from website.web.identity import is_staff
 from website.web.stored_files import stored_file_response
 
 router = APIRouter(prefix="/results")
@@ -49,6 +51,7 @@ def results(
     request: Request,
     service: Results,
     ui: RendererDep,
+    db: DbDep,
     season_id: int | None = None,
     fixture_id: int | None = None,
     race_id: int | None = None,
@@ -63,6 +66,14 @@ def results(
         view=view,
         season_id=view.selected_season.id if view.selected_season else None,
         view_mode=view.view_mode,
+        archive_documents=list_documents(
+            db,
+            view.active_fixture.season_id,
+            staff=is_staff(request),
+            fixture_id=view.active_fixture.id,
+        )
+        if view.active_fixture
+        else [],
     )
 
 
@@ -71,12 +82,13 @@ def results_fixture_panel(
     request: Request,
     service: Results,
     ui: RendererDep,
+    db: DbDep,
     season_id: int | None = None,
     view_mode: ResultsViewMode = "individual",
 ) -> HTMLResponse:
     """HTMX: swap in a season's fixtures with the first fixture selected."""
     if not ui.is_htmx(request):
-        return results(request, service, ui, season_id, view_mode=view_mode)
+        return results(request, service, ui, db, season_id, view_mode=view_mode)
     view = service.browse(season_id, view_mode=view_mode)
     response = ui.page(
         request,
@@ -85,6 +97,14 @@ def results_fixture_panel(
         view=view,
         season_id=view.selected_season.id if view.selected_season else None,
         view_mode=view.view_mode,
+        archive_documents=list_documents(
+            db,
+            view.active_fixture.season_id,
+            staff=is_staff(request),
+            fixture_id=view.active_fixture.id,
+        )
+        if view.active_fixture
+        else [],
     )
     response.headers["HX-Push-Url"] = _browse_url(
         view.selected_season.id if view.selected_season else None,
@@ -101,6 +121,7 @@ def results_race_panel(
     fixture_id: int,
     service: Results,
     ui: RendererDep,
+    db: DbDep,
     season_id: int | None = None,
     race_id: int | None = None,
     view_mode: ResultsViewMode = "individual",
@@ -114,6 +135,7 @@ def results_race_panel(
             request,
             service,
             ui,
+            db,
             season_id or panel.active_fixture.season_id,
             fixture_id,
             race_id,
@@ -126,6 +148,12 @@ def results_race_panel(
         season_id=season_id,
         view=panel,
         view_mode=panel.view_mode,
+        archive_documents=list_documents(
+            db,
+            panel.active_fixture.season_id,
+            staff=is_staff(request),
+            fixture_id=panel.active_fixture.id,
+        ),
     )
     response.headers["HX-Push-Url"] = _browse_url(
         panel.active_fixture.season_id,
