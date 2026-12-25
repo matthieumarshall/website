@@ -7,7 +7,102 @@ from pathlib import Path
 import pytest
 
 from website import repository
+from website.models import PublicWinner
 from website.services.standings_calculator import recalculate_standings
+
+
+@pytest.mark.parametrize(
+    ("standings", "prize", "label"),
+    [
+        ("V1 (40-49) Men", "MV40", "Men 40-49"),
+        ("V1 (35-44) Women", "V1 (V35-44) Women", "Women 35-44"),
+        ("V2 (45-54) Women", "V2 (V45-54) Women", "Women 45-54"),
+        ("V3 (55-64) Women", "V3 (V55-64) Women", "Women 55-64"),
+    ],
+)
+def test_past_winners_merge_prize_labels_with_their_standings(
+    test_db, admin_client, standings, prize, label
+):
+    season = repository.create_season(test_db, "2019-2020")
+    test_db.execute("UPDATE seasons SET is_archived = true WHERE id = ?", [season.id])
+    test_db.executemany(
+        "INSERT INTO individual_standings"
+        " (season_id, category, position, athlete_name, club, total_score, is_imported)"
+        " VALUES (?, ?, 1, ?, 'Wit', 4, true)",
+        [
+            (season.id, standings, "Archive Runner"),
+            (season.id, standings, "Joint Winner"),
+            (season.id, "Overall Men", "Archive Runner"),
+        ],
+    )
+    supplement = repository.create_winner_override(
+        test_db,
+        season_id=season.id,
+        winner_type="individual",
+        category=prize,
+        winner_name="Archive Runner",
+        club="Witney Roadrunners",
+        total_score=4,
+        note=None,
+        mode="supplement",
+        updated_by_id=None,
+    )
+    winners = repository.list_public_winners(test_db)
+    assert len(winners) == 3
+    assert {w.winner_name for w in winners if w.display_category == label} == {
+        "Archive Runner",
+        "Joint Winner",
+    }
+    assert all(not w.is_override for w in winners)
+    page = admin_client.get("/winners").text
+    assert page.count(f"<td>{label}</td>") == 2
+    assert page.count("<td>Witney Roadrunners</td>") == 1
+    assert "Admin record" not in page
+    assert repository.get_winner_override(test_db, supplement.id) == supplement
+
+    repository.create_winner_override(
+        test_db,
+        season_id=season.id,
+        winner_type="individual",
+        category=prize,
+        winner_name="Corrected Winner",
+        club=None,
+        total_score=3,
+        note=None,
+        mode="replace",
+        updated_by_id=None,
+    )
+    corrected = repository.list_public_winners(test_db)
+    assert {w.winner_name for w in corrected if w.display_category == label} == {
+        "Archive Runner",
+        "Corrected Winner",
+    }
+
+
+@pytest.mark.parametrize(
+    ("season", "kind", "category", "label"),
+    [
+        ("2003-2004", "individual", "MV60", "MV60"),
+        ("2023-2024", "individual", "V65W", "Women 65+"),
+        ("2025-2026", "individual", "MV60", "Men 60-69"),
+        ("2026-2027", "individual", "WV40", "Women 40-49"),
+        ("2019-2020", "team", "MV40", "MV40"),
+    ],
+)
+def test_past_winner_age_ranges_respect_source_categories(
+    season, kind, category, label
+):
+    winner = PublicWinner(
+        season_id=1,
+        season_name=season,
+        winner_type=kind,
+        category=category,
+        winner_name="Winner",
+        club=None,
+        total_score=None,
+    )
+    assert winner.display_category == label
+    assert winner.category == category
 
 
 @pytest.mark.parametrize("archive_score", [3, 4])
@@ -376,11 +471,11 @@ def test_staff_can_rename_a_season_from_the_rounds_page(test_db, admin_client):
     assert admin_client.post(url, data=data | {"name": " "}).status_code == 422
     assert admin_client.post(url, data=data | {"name": second.name}).status_code == 409
     response = admin_client.post(
-        url, data=data | {"name": "2001–02 league"}, follow_redirects=False
+        url, data=data | {"name": "2001-02 league"}, follow_redirects=False
     )
     assert response.status_code == 302
     rename = repository.get_season_by_id(test_db, first.id)
-    assert rename is not None and rename.name == "2001–02 league"
+    assert rename is not None and rename.name == "2001-02 league"
     assert (
         admin_client.post(
             "/fixtures/seasons", data=data | {"name": rename.name}

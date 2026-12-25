@@ -22,7 +22,7 @@
           {% for winner in winners %}
           <tr {% if winner.is_override %}id="winner-row-{{ winner.override_id }}"{% endif %}>
             <td>{{ winner.season_name }}</td>
-            <td>{{ winner.category }}</td>
+            <td>{{ winner.display_category }}</td>
             <td>
               {{ winner.winner_name }}
               {% if winner.is_override %}<span class="badge text-bg-secondary ms-1">Admin record</span>{% endif %}
