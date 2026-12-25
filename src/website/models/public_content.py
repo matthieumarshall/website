@@ -42,6 +42,38 @@ class DivisionMember(BaseModel):
     website_url: str | None
 
 
+# Preserve distinct combined junior awards and the original junior/senior split.
+_WINNER_LABELS = {
+    "SM": "Senior Men",
+    "SW": "Senior Women",
+    "U13 Boys": "U13B",
+    "U13 Girls": "U13G",
+    "U15 Boys": "U15B",
+    "U15 Girls": "U15G",
+    "U17 Boys": "U17M",
+    "U17 Girls": "U17W",
+    "U17 Men": "U17M",
+    "U17 Women": "U17W",
+    "U17B": "U17M",
+    "U17G": "U17W",
+    "U13/U15 Girls": "U13G/U15G",
+    "U15/U17 Boys": "U15B/U17M",
+    "U15/U17 Girls": "U15G/U17W",
+    "U15 & U17 Boys": "U15B/U17M",
+    "U15 & U17 Girls": "U15G/U17W",
+    "MensOverall": "Men's Overall",
+    "WomensOverall": "Women's Overall",
+    "Mens Overall": "Men's Overall",
+    "Womens Overall": "Women's Overall",
+    "Overall Men": "Men's Overall",
+    "Overall Women": "Women's Overall",
+    "Men's Teams - Division 1": "Division 1 Men",
+    "Women's Teams - Division 1": "Division 1 Women",
+    "Men ? First Division": "Division 1 Men",
+    "Men ? Second Division": "Division 2 Men",
+}
+
+
 # The prize lists and final standings sometimes use different labels for
 # the same age band. The older women's bands start at 35, the newer at 40.
 _AGE_BANDS = {
@@ -90,7 +122,12 @@ class _Winner(BaseModel):
 
     @property
     def display_category(self) -> str:
-        """Use the age range on Past Winners and keep the source key for editing."""
+        """Use consistent Past Winners labels and keep the source key for editing."""
+        if self.category.startswith(("SM Division ", "SW Division ")):
+            code, division = self.category.split(" ", 1)
+            return f"{_WINNER_LABELS[code]} {division}"
+        if self.category in _WINNER_LABELS:
+            return _WINNER_LABELS[self.category]
         if self.winner_type == "team":
             return self.category
         category = self.category.replace("(V", "(")

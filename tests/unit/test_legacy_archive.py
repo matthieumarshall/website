@@ -87,11 +87,21 @@ def test_past_winners_merge_prize_labels_with_their_standings(
         ("2025-2026", "individual", "MV60", "Men 60-69"),
         ("2026-2027", "individual", "WV40", "Women 40-49"),
         ("2019-2020", "team", "MV40", "MV40"),
+        ("2019-2020", "individual", "U17 Boys", "U17M"),
+        ("2019-2020", "individual", "U17 Girls", "U17W"),
+        ("2019-2020", "individual", "U17W", "U17W"),
+        ("2019-2020", "individual", "Junior Men", "Junior Men"),
+        ("2019-2020", "team", "U15 & U17 Boys", "U15B/U17M"),
+        ("2019-2020", "team", "U15/U17 Girls", "U15G/U17W"),
+        ("2019-2020", "team", "U13 Boys", "U13B"),
+        ("2025-2026", "individual", "SM", "Senior Men"),
+        ("2025-2026", "individual", "SW", "Senior Women"),
+        ("2025-2026", "team", "SM Division 2", "Senior Men Division 2"),
+        ("2025-2026", "team", "SW Division 3", "Senior Women Division 3"),
+        ("2025-2026", "individual", "WomensOverall", "Women's Overall"),
     ],
 )
-def test_past_winner_age_ranges_respect_source_categories(
-    season, kind, category, label
-):
+def test_past_winner_labels_preserve_source_categories(season, kind, category, label):
     winner = PublicWinner(
         season_id=1,
         season_name=season,

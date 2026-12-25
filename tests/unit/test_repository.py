@@ -628,6 +628,7 @@ class TestWinnerOverridesRepository:
         self, db: duckdb.DuckDBPyConnection, admin_user: User
     ) -> None:
         season = repository.create_season(db, "Override Season")
+        repository.set_winners_published(db, season.id, True)
         override = repository.create_winner_override(
             db,
             season_id=season.id,

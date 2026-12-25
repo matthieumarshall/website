@@ -5,8 +5,8 @@ from website.models import Season
 from website.repository._rows import fetch_all, fetch_count, fetch_one, require
 
 _SEASON_SELECT = (
-    "SELECT id, COALESCE(display_name, name) AS name, created_at, is_archived"
-    " FROM seasons"
+    "SELECT id, COALESCE(display_name, name) AS name, created_at,"
+    " is_archived, winners_published FROM seasons"
 )
 
 

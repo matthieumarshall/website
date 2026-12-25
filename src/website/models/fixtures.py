@@ -66,6 +66,7 @@ class Season(BaseModel):
     name: str
     created_at: datetime
     is_archived: bool = False
+    winners_published: bool = False
 
 
 class SeasonCreate(BaseModel):

@@ -114,6 +114,24 @@ def admin_winners_create(
     return RedirectResponse(_WINNERS_URL, status_code=303)
 
 
+@router.post("/winners/seasons/{season_id}/publication")
+def admin_winners_publication(
+    request: Request,
+    season_id: int,
+    published: Annotated[bool, Form()],
+    _: RequireStaff,
+    _csrf: CsrfProtected,
+    service: Winners,
+    ui: RendererDep,
+) -> Response:
+    """Publish final season winners or withdraw them while results are reviewed."""
+    try:
+        service.publish_season(season_id, published)
+    except ValidationError as exc:
+        return _winners_page(request, ui, service, exc.message)
+    return RedirectResponse(_WINNERS_URL, status_code=303)
+
+
 @router.post("/winners/{override_id}/toggle")
 def admin_winners_toggle(
     override_id: int,

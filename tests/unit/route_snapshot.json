@@ -517,6 +517,10 @@
   ],
   [
     "POST",
+    "/admin/winners/seasons/{season_id}/publication"
+  ],
+  [
+    "POST",
     "/admin/winners/{override_id}/delete"
   ],
   [

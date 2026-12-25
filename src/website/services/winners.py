@@ -58,6 +58,13 @@ class WinnerService:
         """Return every override."""
         return repository.list_winner_overrides(self._db)
 
+    def publish_season(self, season_id: int, published: bool) -> None:
+        """Publish or withdraw a season's winners once staff confirm the final table."""
+        season = found(repository.get_season_by_id(self._db, season_id))
+        if season.is_archived:
+            raise ValidationError("Archived seasons use their published records.")
+        repository.set_winners_published(self._db, season_id, published)
+
     def list_seasons(self) -> list[Season]:
         """Return every season (for the season picker)."""
         return repository.list_seasons(self._db)
