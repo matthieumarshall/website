@@ -17,6 +17,7 @@ from _migration_helpers import venue_name_from_filename
 from website.db import run_migrations, transaction
 from website.services.archive import pack, read_stored, stored_file
 from website.services.compression import shrink_document
+from website.services.name_normalisation import clean_athlete_name
 
 ROUND_PDF = re.compile(r"(\d{8})-Rnd(\d+)[-_](.+?)(?:-min)?\.pdf", re.I)
 SEASON = re.compile(r"(?:19|20)\d{2}-(?:19|20)\d{2}")
@@ -321,6 +322,9 @@ class Import:
         return fixture_id
 
     def standing(self, season, season_id, fixtures, row):
+        # Preserve the source spelling in the manifest key across importer versions.
+        key = record_key(season.name, row.kind, row.category, row.name, row.club)
+        athlete = clean_athlete_name(row.name) if row.kind == "individual" else row.name
         table = "team_standings" if row.kind == "team" else "individual_standings"
         name = "team_name" if row.kind == "team" else "athlete_name"
         columns = [
@@ -338,7 +342,7 @@ class Import:
         values = [
             season_id,
             row.category,
-            row.name,
+            athlete,
             row.position,
             row.score,
             row.club,
@@ -349,11 +353,10 @@ class Import:
         if row.kind == "team":
             columns.append("team_label")
             values.append(row.team_label)
-        key = record_key(season.name, row.kind, row.category, row.name, row.club)
         existing = self.db.execute(
             f"SELECT id, position, total_score FROM {table}"
             f" WHERE season_id = ? AND category = ? AND lower({name}) = lower(?) AND is_imported",
-            [season_id, row.category, row.name],
+            [season_id, row.category, athlete],
         ).fetchall()
         if existing and remembered(self.db, key) is None:
             if len(existing) == 1 and existing[0][1:] == (row.position, row.score):
@@ -365,6 +368,9 @@ class Import:
 
     def winner(self, season, season_id, row):
         key = record_key(season.name, "winner", row.kind, row.category, row.name)
+        winner_name = (
+            clean_athlete_name(row.name) if row.kind == "individual" else row.name
+        )
         table, name = (
             ("team_standings", "team_name")
             if row.kind == "team"
@@ -373,13 +379,13 @@ class Import:
         if self.db.execute(
             f"SELECT 1 FROM {table} WHERE season_id = ? AND position = 1 AND is_imported"
             f" AND category = ? AND lower({name}) = lower(?)",
-            [season_id, row.category, row.name],
+            [season_id, row.category, winner_name],
         ).fetchone():
             return
         if self.db.execute(
             "SELECT 1 FROM winner_overrides WHERE season_id = ? AND winner_type = ? AND category = ?"
             " AND (mode = 'replace' OR lower(winner_name) = lower(?))",
-            [season_id, row.kind, row.category, row.name],
+            [season_id, row.kind, row.category, winner_name],
         ).fetchone():
             return
         self.add(
@@ -398,7 +404,7 @@ class Import:
                 season_id,
                 row.kind,
                 row.category,
-                row.name,
+                winner_name,
                 row.club,
                 row.score,
                 "supplement",
