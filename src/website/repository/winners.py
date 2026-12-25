@@ -180,23 +180,34 @@ def list_public_winners(db: Connection) -> list[PublicWinner]:
     )
     overrides = list_winner_overrides(db, active_only=True)
     replaced = {
-        (override.season_id, override.winner_type, override.category)
+        (override.season_id, override.winner_type, override.display_category)
         for override in overrides
         if override.mode == "replace"
     }
     winners = [
         winner
         for winner in winners
-        if (winner.season_id, winner.winner_type, winner.category) not in replaced
+        if (winner.season_id, winner.winner_type, winner.display_category)
+        not in replaced
     ]
     for override in overrides:
-        if not any(
-            winner.season_id == override.season_id
-            and winner.winner_type == override.winner_type
-            and winner.category == override.category
-            and winner.winner_name.casefold() == override.winner_name.casefold()
-            for winner in winners
-        ):
+        for index, winner in enumerate(winners):
+            if (
+                winner.season_id == override.season_id
+                and winner.winner_type == override.winner_type
+                and winner.display_category == override.display_category
+                and winner.winner_name.casefold() == override.winner_name.casefold()
+            ):
+                # The prize list spells out clubs abbreviated in the standings.
+                if (
+                    winner.club
+                    and override.club
+                    and override.club.casefold().startswith(winner.club.casefold())
+                    and winner.total_score == override.total_score
+                ):
+                    winners[index] = winner.model_copy(update={"club": override.club})
+                break
+        else:
             winners.append(_override_as_winner(override))
     return sorted(
         winners,
