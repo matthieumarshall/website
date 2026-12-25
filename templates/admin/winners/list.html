@@ -11,6 +11,24 @@
   </div>
 </div>
 {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+{% for season in seasons if not season.is_archived %}
+<form method="post" action="/admin/winners/seasons/{{ season.id }}/publication"
+      class="d-flex flex-wrap gap-3 align-items-center justify-content-between border rounded p-3 mb-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div>
+    <h2 class="h6 mb-1">{{ season.name }} winners</h2>
+    {% if season.winners_published %}
+    <p class="mb-0">Individual and team winners are on Past Winners.</p>
+    {% else %}
+    <p class="mb-0">Publish when the season ends and the standings are final.</p>
+    {% endif %}
+  </div>
+  <button type="submit" name="published" value="{{ 'false' if season.winners_published else 'true' }}"
+          class="btn btn-sm btn-outline-primary">
+    {{ 'Unpublish winners' if season.winners_published else 'Publish winners' }}
+  </button>
+</form>
+{% endfor %}
 <div class="card mb-4"><div class="card-body">
   <h2 class="h6">Add an override or legacy winner</h2>
   <form method="post" action="/admin/winners" class="row g-2">

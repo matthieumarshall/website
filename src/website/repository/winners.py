@@ -22,10 +22,12 @@ def _check_override(winner_type: str, mode: str) -> None:
 
 
 def list_winner_overrides(
-    db: Connection, active_only: bool = False
+    db: Connection, active_only: bool = False, *, published_only: bool = False
 ) -> list[WinnerOverride]:
     """Return overrides, newest season first."""
-    where = " WHERE wo.is_active = true" if active_only else ""
+    where = " WHERE wo.is_active" if active_only or published_only else ""
+    if published_only:
+        where += " AND (s.is_archived OR s.winners_published)"
     return fetch_all(
         db,
         WinnerOverride,
@@ -160,25 +162,35 @@ def _override_as_winner(override: WinnerOverride) -> PublicWinner:
     )
 
 
+def set_winners_published(db: Connection, season_id: int, published: bool) -> None:
+    """Control publication of a live season separately from the archive import."""
+    db.execute(
+        "UPDATE seasons SET winners_published = ? WHERE id = ? AND NOT is_archived",
+        [published, season_id],
+    )
+
+
 def list_public_winners(db: Connection) -> list[PublicWinner]:
     """Return standings winners with active administrative overrides applied."""
     winners = fetch_all(
         db,
         PublicWinner,
-        "SELECT COALESCE(s.display_name, s.name) AS season_name, s.id AS season_id,"
+        "WITH published AS ("
+        " SELECT * FROM seasons WHERE is_archived OR winners_published)"
+        " SELECT COALESCE(s.display_name, s.name) AS season_name, s.id AS season_id,"
         " 'individual' AS winner_type, i.category, i.athlete_name AS winner_name,"
         " i.club, i.total_score FROM individual_standings i"
-        " JOIN seasons s ON s.id = i.season_id WHERE i.position = 1"
+        " JOIN published s ON s.id = i.season_id WHERE i.position = 1"
         " AND (i.is_imported OR NOT s.is_archived)"
         " UNION ALL"
         " SELECT COALESCE(s.display_name, s.name), s.id, 'team',"
         " t.category, t.team_name, t.club,"
         " t.total_score FROM team_standings t"
-        " JOIN seasons s ON s.id = t.season_id WHERE t.position = 1"
+        " JOIN published s ON s.id = t.season_id WHERE t.position = 1"
         " AND (t.is_imported OR NOT s.is_archived)"
         " ORDER BY season_name DESC, 3, 4, 5",
     )
-    overrides = list_winner_overrides(db, active_only=True)
+    overrides = list_winner_overrides(db, published_only=True)
     replaced = {
         (override.season_id, override.winner_type, override.display_category)
         for override in overrides
@@ -214,7 +226,7 @@ def list_public_winners(db: Connection) -> list[PublicWinner]:
         key=lambda winner: (
             winner.season_name,
             winner.winner_type,
-            winner.category,
+            winner.display_category,
             winner.winner_name,
         ),
         reverse=True,

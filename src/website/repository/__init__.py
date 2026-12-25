@@ -138,6 +138,7 @@ from website.repository.winners import (
     get_winner_override,
     list_public_winners,
     list_winner_overrides,
+    set_winners_published,
     toggle_winner_override,
     update_winner_override,
 )
@@ -241,6 +242,7 @@ __all__ = [
     "season_has_standings",
     "set_batch_stripe_session",
     "set_fixture_source_pdf",
+    "set_winners_published",
     "toggle_club_active",
     "toggle_club_manager_active",
     "toggle_external_link",

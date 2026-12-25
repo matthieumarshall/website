@@ -313,12 +313,73 @@ class TestWinnersInPageEditing:
         assert match, f"CSRF token not found on {path}"
         return match.group(1)
 
+    def test_staff_publish_only_completed_season_winners(
+        self, content_creator_client: TestClient, test_db: duckdb.DuckDBPyConnection
+    ) -> None:
+        season = repository.create_season(test_db, "2026-2027")
+        test_db.execute(
+            "INSERT INTO individual_standings"
+            " (season_id, category, position, athlete_name, total_score)"
+            " VALUES (?, 'U17 Boys', 1, 'Round Leader', 2)",
+            [season.id],
+        )
+        test_db.execute(
+            "INSERT INTO team_standings"
+            " (season_id, category, position, team_name, total_score)"
+            " VALUES (?, 'SW Division 1', 1, 'Leading Team', 12)",
+            [season.id],
+        )
+        repository.create_winner_override(
+            test_db,
+            season_id=season.id,
+            winner_type="individual",
+            category="SM",
+            winner_name="Prize Winner",
+            club=None,
+            total_score=4,
+            note=None,
+            mode="supplement",
+            updated_by_id=None,
+        )
+        client = content_creator_client
+        url = f"/admin/winners/seasons/{season.id}/publication"
+        assert url in client.get("/admin/winners").text
+        assert repository.list_public_winners(test_db) == []
+        assert "Round Leader" not in client.get("/winners/tables-panel").text
+        assert "Prize Winner" in client.get("/admin/winners").text
+        assert client.post(url, data={"published": "true"}).status_code == 403
+        csrf = self._csrf(client, "/admin/winners")
+        response = client.post(url, data={"published": "true", "csrf_token": csrf})
+        assert response.status_code == 200 and "Unpublish winners" in response.text
+        page = client.get("/winners").text
+        assert "Round Leader" in page and "U17M" in page
+        assert "Leading Team" in page and "Senior Women Division 1" in page
+        assert "Prize Winner" in page and "Senior Men" in page
+        assert "U17 Boys" in page  # Staff correction targets the source category.
+        csrf = self._csrf(client, "/admin/winners")
+        response = client.post(url, data={"published": "false", "csrf_token": csrf})
+        assert response.status_code == 200 and "Publish winners" in response.text
+        assert repository.list_public_winners(test_db) == []
+        assert repository.load_individual_standings(test_db, season.id)
+        assert repository.load_team_standings(test_db, season.id)
+        test_db.execute(
+            "UPDATE seasons SET is_archived = true WHERE id = ?", [season.id]
+        )
+        csrf = self._csrf(client, "/admin/winners")
+        assert (
+            client.post(
+                url, data={"published": "false", "csrf_token": csrf}
+            ).status_code
+            == 422
+        )
+
     def test_winners_inline_operations(
         self,
         content_creator_client: TestClient,
         test_db: duckdb.DuckDBPyConnection,
     ) -> None:
         season = repository.create_season(test_db, "Inline Win Season")
+        repository.set_winners_published(test_db, season.id, True)
 
         panel_resp = content_creator_client.get("/winners/tables-panel")
         assert panel_resp.status_code == 200
