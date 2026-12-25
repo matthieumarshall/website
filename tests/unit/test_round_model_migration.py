@@ -40,6 +40,7 @@ def test_upgrade_preserves_legacy_timetable_and_round_numbers(tmp_path):
         if source.name in (
             "0032_round_schedule_and_manual_results.sql",
             "0039_legacy_archive.sql",
+            "0040_reconcile_archive_standings.sql",
         ):
             continue
         (migrations / source.name).write_text(
@@ -76,6 +77,7 @@ def test_previous_local_migration_does_not_duplicate_timetable(tmp_path):
         if source.name in (
             "0032_round_schedule_and_manual_results.sql",
             "0039_legacy_archive.sql",
+            "0040_reconcile_archive_standings.sql",
         ):
             continue
         (migrations / source.name).write_text(

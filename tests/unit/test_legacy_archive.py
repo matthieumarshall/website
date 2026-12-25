@@ -2,11 +2,89 @@
 
 import re
 from datetime import date
+from pathlib import Path
 
 import pytest
 
 from website import repository
 from website.services.standings_calculator import recalculate_standings
+
+
+@pytest.mark.parametrize("archive_score", [3, 4])
+def test_archive_reconciles_only_matching_round_scores(
+    test_db, admin_client, tmp_path, monkeypatch, archive_score
+):
+    import importlib
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "scripts"))
+    archive = importlib.import_module("import_legacy_archive")
+    season = repository.create_season(test_db, "2025-2026")
+    test_db.execute("UPDATE seasons SET is_archived = true WHERE id = ?", [season.id])
+    fixture = repository.create_fixture(
+        test_db,
+        season.id,
+        "Round 3",
+        date(2026, 1, 4),
+        "Oxford",
+        "",
+        [],
+        "",
+        round_number=3,
+    )
+    row = importlib.import_module("_legacy_archive_models").Standing(
+        source="final.pdf",
+        kind="individual",
+        category="Women's Overall",
+        name="Victoria Bödeker",
+        club="Hook Norton Harriers",
+        position=1,
+        score=7,
+        rounds_competed=1,
+        fixture_scores={3: archive_score},
+    )
+    key = archive.record_key(season.name, row.kind, row.category, row.name, row.club)
+    for name, scores in (
+        ("Victoria Bodeker", f'{{"{fixture.id}":3}}'),
+        ("Joint Winner", f'{{"{fixture.id}":3}}'),
+        (row.name, f'{{"r3":{archive_score}}}'),
+    ):
+        row_id = test_db.execute(
+            "INSERT INTO individual_standings (season_id, category, athlete_name, club,"
+            " position, total_score, rounds_competed, fixture_scores, is_imported)"
+            " VALUES (?, ?, ?, ?, 1, 7, 1, ?, true) RETURNING id",
+            [season.id, row.category, name, row.club, scores],
+        ).fetchone()[0]
+        if name == row.name:
+            archive.remember(test_db, key, row_id)
+
+    migration = Path("migrations/0040_reconcile_archive_standings.sql").read_text(
+        encoding="utf-8"
+    )
+    for _ in range(2):
+        test_db.execute(migration)
+    if archive_score != 3:
+        assert len(repository.list_public_winners(test_db)) == 3
+        return
+    importer = archive.Import(test_db, tmp_path, tmp_path, tmp_path, [])
+    importer.standing(season, season.id, {}, row)
+    winners = admin_client.get("/winners").text
+    assert len(re.findall(r">\s*Victoria Bodeker\s*<", winners)) == 1
+    assert "Victoria Bödeker" not in winners
+    assert "Joint Winner" in winners
+    original = next(
+        r
+        for r in repository.load_individual_standings(test_db, season.id)
+        if r.athlete_name == "Victoria Bodeker"
+    )
+    assert archive.remembered(test_db, key) == original.id
+
+    # A fresh import into another season also stores the canonical spelling.
+    other = repository.create_season(test_db, "2024-2025")
+    importer.standing(other, other.id, {}, row)
+    importer.standing(other, other.id, {}, row)
+    assert [
+        r.athlete_name for r in repository.load_individual_standings(test_db, other.id)
+    ] == ["Victoria Bodeker"]
 
 
 def test_archived_standings_keep_published_ranks_and_exclude_calculated_rows(
