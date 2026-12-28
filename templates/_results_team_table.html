@@ -1,5 +1,5 @@
   {% set category_rows = team_round_results | selectattr("category", "equalto", category) | list %}
-  {% set has_divisions = category | lower in ("men", "women", "senior men", "senior women") %}
+  {% set has_divisions = category | lower in ("men", "women", "senior men", "senior women") and (category_rows | selectattr("division") | list | length > 0) %}
   {% if has_divisions %}<label for="team-division-filter" class="form-label">Division</label>
   <select id="team-division-filter" class="form-select form-select-sm w-auto mb-2" data-team-filter><option value="">All divisions</option>{% for div in (1, 2, 3) %}<option value="{{ div }}">Division {{ div }}</option>{% endfor %}</select>
   {% endif %}
