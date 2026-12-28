@@ -66,6 +66,26 @@ def test_junior_team_results_hide_divisions_and_export_penalties(
     assert pdf.content.startswith(b"%PDF")
 
 
+def test_archived_senior_team_results_show_published_positions(
+    admin_client, test_db, race_upload_fixture
+):
+    season_id, fixture_id = race_upload_fixture
+    test_db.execute("UPDATE seasons SET is_archived = true WHERE id = ?", [season_id])
+    test_db.execute(
+        "INSERT INTO team_round_results "
+        "(fixture_id, category, position, team_name, club, team_label, score, scoring_members, is_imported) "
+        "VALUES (?, 'Men', 2, 'Example A', 'Example', 'A', 123, '[]', true)",
+        [fixture_id],
+    )
+    response = admin_client.get(
+        "/results/team-table", params={"fixture_id": fixture_id, "category": "Men"}
+    )
+    assert response.status_code == 200
+    assert "Division" not in response.text
+    assert "<td>2</td>" in response.text
+    assert "Example A" in response.text
+
+
 @pytest.mark.parametrize(
     ("race_name", "senior", "under23", "gender"),
     [
