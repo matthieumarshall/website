@@ -67,8 +67,11 @@ _WOMENS_FOUR_SCORER_START = 2025
 class _Scorers:
     """The in-memory pyresults repositories and services for one season."""
 
-    def __init__(self, config: CompetitionConfig) -> None:
+    def __init__(
+        self, config: CompetitionConfig, *, require_all_rounds: bool = False
+    ) -> None:
         self.config = config
+        self.require_all_rounds = require_all_rounds
         self.race_results = InMemoryRaceResultRepository()
         self.individual_scores = InMemoryScoreRepository()
         self.team_results = InMemoryTeamResultRepository()
@@ -113,7 +116,10 @@ def _score_season(
     fingerprint = input_fingerprint(db, season_id)
     round_for_fixture = {f.id: f"r{i + 1}" for i, f in enumerate(fixtures)}
     scorers = _Scorers(
-        _build_season_config(list(round_for_fixture.values()), season.name)
+        _build_season_config(list(round_for_fixture.values()), season.name),
+        require_all_rounds=bool(
+            re.fullmatch(r"2026\s*[-\u2013/]\s*(?:27|2027)", season.name.strip())
+        ),
     )
     clubs = ClubRegistry.load(db)
     for fixture in fixtures:
@@ -122,7 +128,8 @@ def _score_season(
         )
     scorers.run()
     fixture_for_round = {rn: fid for fid, rn in round_for_fixture.items()}
-    _complete_missing_team_results(scorers, fixture_for_round)
+    if not scorers.require_all_rounds:
+        _complete_missing_team_results(scorers, fixture_for_round)
     return scorers, fixture_for_round, fingerprint
 
 
@@ -134,7 +141,12 @@ def calculate_team_standings(
     if calculation is None:
         return []
     scorers, fixture_for_round, _ = calculation
-    return _team_rows(scorers.team_scores, fixture_for_round, scorers.team_penalties)
+    return _team_rows(
+        scorers.team_scores,
+        fixture_for_round,
+        scorers.team_penalties,
+        require_all_rounds=scorers.require_all_rounds,
+    )
 
 
 def recalculate_standings(
@@ -162,7 +174,12 @@ def recalculate_standings(
         repository.replace_calculated_team_standings(
             db,
             season_id,
-            _team_rows(scorers.team_scores, fixture_for_round, scorers.team_penalties),
+            _team_rows(
+                scorers.team_scores,
+                fixture_for_round,
+                scorers.team_penalties,
+                require_all_rounds=scorers.require_all_rounds,
+            ),
         )
         repository.replace_calculated_team_round_results(
             db, season_id, scorers.team_round_results
@@ -448,6 +465,8 @@ def _team_rows(
     score_repo: InMemoryScoreRepository,
     fixture_for_round: dict[str, int],
     penalties: dict[str, dict[str, int]],
+    *,
+    require_all_rounds: bool = False,
 ) -> list[CalculatedTeamStanding]:
     rows: list[CalculatedTeamStanding] = []
     for category, scores in score_repo.all_scores().items():
@@ -460,6 +479,9 @@ def _team_rows(
                 },
             )
             for score in scores
+            if not require_all_rounds
+            or _split_team_name(score.name)[1] in (None, "A")
+            or penalties.get(category, {}).keys() <= score.round_scores.keys()
         ]
         filled_scores.sort(
             key=lambda item: (sum(item[1].values()), -len(item[0].round_scores))

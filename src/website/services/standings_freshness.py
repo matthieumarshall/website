@@ -5,7 +5,7 @@ import hashlib
 from website.db import Connection
 
 # Increment whenever a scoring or eligibility rule changes.
-SCORING_VERSION = 4
+SCORING_VERSION = 5
 
 
 def input_fingerprint(db: Connection, season_id: int) -> str:
