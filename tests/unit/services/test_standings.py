@@ -245,7 +245,7 @@ def test_missing_team_rounds_get_penalties(test_db):
     assert alpha_penalty.scoring_members == ["Penalty (9)"] * 7
 
 
-def test_later_team_gets_penalties_for_previous_rounds_and_ranks_correctly(test_db):
+def test_later_team_must_qualify_in_all_scored_rounds(test_db):
     season = repository.create_season(test_db, "2026-2027")
     fixtures = []
     for number, count in enumerate((14, 14, 21, 14), 1):
@@ -280,25 +280,80 @@ def test_later_team_gets_penalties_for_previous_rounds_and_ranks_correctly(test_
         for row in service.table(season.id, "Men", "team").rows
         if isinstance(row, TeamStanding)
     }
-    b_team, c_team = rows["Oxford City AC B"], rows["Oxford City AC C"]
-    assert c_team.scores_by_fixture == {
-        str(fixtures[0].id): 105,
-        str(fixtures[1].id): 105,
-        str(fixtures[2].id): sum(range(15, 22)),
-        str(fixtures[3].id): 105,
-    }
-    assert c_team.total_score == 441
-    assert c_team.rounds_competed == 1
-    assert b_team.position < c_team.position
+    assert "Oxford City AC B" in rows
+    assert "Oxford City AC C" not in rows
+    qualifying = repository.list_team_round_results_for_fixture(
+        test_db, fixtures[2].id, "Men"
+    )
+    assert any(row.team_name == "Oxford City AC C" for row in qualifying)
     for fixture in (fixtures[0], fixtures[1], fixtures[3]):
         round_results = repository.list_team_round_results_for_fixture(
             test_db, fixture.id, "Men"
         )
-        penalty = next(
-            row for row in round_results if row.team_name == c_team.team_name
+        assert all(row.team_name != "Oxford City AC C" for row in round_results)
+
+
+@pytest.mark.parametrize("season_name", ["2026-27", "2026-2027"])
+def test_womens_team_qualification_in_each_held_round(test_db, season_name):
+    season = repository.create_season(test_db, season_name)
+    fixtures = []
+    for number, count in enumerate((6, 5, 0), 1):
+        fixture = repository.create_fixture(
+            test_db,
+            season.id,
+            f"Round {number}",
+            f"2026-10-0{number}",
+            "Park",
+            "",
+            [],
+            "",
         )
-        assert penalty.score == 105
-        assert penalty.scoring_members == ["Penalty (15)"] * 7
+        fixtures.append(fixture)
+        if not count:
+            continue
+        race = repository.create_race(test_db, fixture.id, "Women")
+        for position in range(1, count + 1):
+            repository.create_result(
+                test_db,
+                race.id,
+                position,
+                f"Runner {number} {position}",
+                "30:00",
+                "SW",
+                "F",
+                club="AC",
+            )
+
+    service = StandingsService(test_db)
+    service.recalculate(season.id)
+    assert "AC B" not in {
+        row.team_name
+        for row in service.table(season.id, "Women", "team").rows
+        if isinstance(row, TeamStanding)
+    }
+    assert any(
+        row.team_name == "AC B"
+        for row in repository.list_team_round_results_for_fixture(
+            test_db, fixtures[0].id, "Women"
+        )
+    )
+    assert all(
+        row.team_name != "AC B"
+        for row in repository.list_team_round_results_for_fixture(
+            test_db, fixtures[1].id, "Women"
+        )
+    )
+
+    race = repository.list_races_for_fixture(test_db, fixtures[1].id)[0]
+    repository.create_result(
+        test_db, race.id, 6, "Runner 2 6", "30:00", "SW", "F", club="AC"
+    )
+    service.recalculate(season.id)
+    assert "AC B" in {
+        row.team_name
+        for row in service.table(season.id, "Women", "team").rows
+        if isinstance(row, TeamStanding)
+    }
 
 
 def test_individual_totals_use_rounds_held_and_rank_incomplete_last(test_db):
@@ -365,6 +420,8 @@ def test_individual_totals_use_rounds_held_and_rank_incomplete_last(test_db):
     [
         ("U9 Boys", "U9B", "M", 3, 1, False),
         ("U9 Boys", "U9B", "M", 3, 2, True),
+        ("Women", "SW", "F", 4, 1, False),
+        ("Women", "SW", "F", 4, 2, True),
         ("Men", "SM", "M", 7, 3, False),
         ("Men", "SM", "M", 7, 4, True),
     ],
@@ -389,7 +446,7 @@ def test_non_a_team_needs_more_than_half_its_scorers(
             club="AC",
         )
     StandingsService(test_db).recalculate(season.id)
-    team_category = "Men" if race_name == "Men" else category
+    team_category = race_name if race_name in ("Men", "Women") else category
     results = repository.list_team_round_results_for_fixture(
         test_db, fixture.id, team_category
     )
